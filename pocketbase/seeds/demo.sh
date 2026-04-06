@@ -19,9 +19,9 @@ BOB_NAME="Bob"
 
 # ─── Fixture images ─────────────────────────────────────────────────────────
 
-IMG_ALICE_1="$FIXTURES_DIR/156_68b7b4bdcf-a00177-18-1-full.jpg"
-IMG_ALICE_2="$FIXTURES_DIR/3582_dc8ce76f53-a03211-16-9-original.jpg"
-IMG_BOB_1="$FIXTURES_DIR/3613_ce50f64ebb-a03220-04-1-original.jpg"
+IMG_ALICE_1="$FIXTURES_DIR/brauner-geflochtener-guertel-mit-silberschnalle.jpg"
+IMG_ALICE_2="$FIXTURES_DIR/brauner-tweed-sakko-mit-fischgraetmuster.jpg"
+IMG_BOB_1="$FIXTURES_DIR/hellblaues-jeanshemd-mit-button-down-kragen.jpg"
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -85,17 +85,17 @@ BOB_TOKEN="$(user_auth "$BOB_EMAIL" "$BOB_PASS")"
 # ─── 4. Items ────────────────────────────────────────────────────────────────
 
 info "Creating Alice's public item ..."
-ALICE_ITEM1_RESP="$(upload_item "$ALICE_TOKEN" "Blauer Wollpullover – perfekt für kühle Abende" "$ALICE_ID" "true" "$IMG_ALICE_1")"
+ALICE_ITEM1_RESP="$(upload_item "$ALICE_TOKEN" "Brauner geflochtener Gürtel mit Silberschnalle" "$ALICE_ID" "true" "$IMG_ALICE_1")"
 ALICE_ITEM1_ID="$(json_val "id" "$ALICE_ITEM1_RESP")"
 info "Alice item 1 (public): $ALICE_ITEM1_ID"
 
 info "Creating Alice's private item ..."
-ALICE_ITEM2_RESP="$(upload_item "$ALICE_TOKEN" "Schwarzes Abendkleid – nur für besondere Anlässe" "$ALICE_ID" "false" "$IMG_ALICE_2")"
+ALICE_ITEM2_RESP="$(upload_item "$ALICE_TOKEN" "Brauner Tweed-Sakko mit Fischgrätmuster" "$ALICE_ID" "false" "$IMG_ALICE_2")"
 ALICE_ITEM2_ID="$(json_val "id" "$ALICE_ITEM2_RESP")"
 info "Alice item 2 (private): $ALICE_ITEM2_ID"
 
 info "Creating Bob's public item ..."
-BOB_ITEM1_RESP="$(upload_item "$BOB_TOKEN" "Graue Jeansjacke – der Allrounder für jeden Tag" "$BOB_ID" "true" "$IMG_BOB_1")"
+BOB_ITEM1_RESP="$(upload_item "$BOB_TOKEN" "Hellblaues Jeanshemd mit Button-Down-Kragen" "$BOB_ID" "true" "$IMG_BOB_1")"
 BOB_ITEM1_ID="$(json_val "id" "$BOB_ITEM1_RESP")"
 info "Bob item 1 (public): $BOB_ITEM1_ID"
 
