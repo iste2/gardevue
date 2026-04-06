@@ -20,6 +20,10 @@ import {
 } from "./scorers/weather-scorer"
 
 export const mastra = new Mastra({
+  server: {
+    host: "0.0.0.0",
+    port: Number(process.env.PORT) || 4111,
+  },
   workflows: { weatherWorkflow, enhanceItemWorkflow },
   agents: { weatherAgent, clothingAgent },
   scorers: {

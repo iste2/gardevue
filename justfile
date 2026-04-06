@@ -19,7 +19,7 @@ MA_PORT := env("MA_PORT", "4111")
 
 # Start frontend dev server
 fe-dev:
-    cd frontend && VITE_POCKETBASE_URL="http://127.0.0.1:{{PB_PORT}}" bun run dev -- --port {{FE_PORT}}
+    cd frontend && VITE_POCKETBASE_URL="http://localhost:{{PB_PORT}}" bun run dev -- --port {{FE_PORT}}
 
 # Build frontend for production
 fe-build:
@@ -55,7 +55,7 @@ fe-preview:
 
 # Start Mastra dev server (Studio)
 ma-dev:
-    cd mastra && bun run dev -- --port {{MA_PORT}}
+    cd mastra && PORT={{MA_PORT}} bun run dev
 
 # Build Mastra for production
 ma-build:
@@ -199,11 +199,11 @@ dev name="default":
     set -euo pipefail
     just pb-seed {{name}}
     echo "── Starting Mastra dev server ..."
-    cd mastra && bun run dev -- --port {{MA_PORT}} > /tmp/mastra-dev.log 2>&1 &
+    cd mastra && PORT={{MA_PORT}} bun run dev > /tmp/mastra-dev.log 2>&1 &
     MA_PID=$!
     echo "  Mastra PID: $MA_PID (log: /tmp/mastra-dev.log)"
     echo "── Starting frontend dev server ..."
-    cd frontend && VITE_POCKETBASE_URL="http://127.0.0.1:{{PB_PORT}}" bun run dev -- --port {{FE_PORT}}
+    cd frontend && VITE_POCKETBASE_URL="http://localhost:{{PB_PORT}}" bun run dev -- --port {{FE_PORT}}
 
 # Run all checks (frontend + mastra + backend)
 check: fe-lint fe-typecheck fe-test-run ma-lint ma-typecheck ma-test-run pb-check
