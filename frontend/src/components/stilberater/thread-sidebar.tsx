@@ -38,15 +38,15 @@ export function ThreadSidebar({
 
   return (
     <div className="flex h-full w-64 flex-col border-r bg-muted/30">
-      <div className="flex items-center justify-between border-b p-3">
-        <h2 className="text-sm font-semibold">Chats</h2>
+      <div className="border-b p-3">
         <Button
-          size="icon-sm"
-          variant="ghost"
+          className="w-full gap-2"
+          variant="outline"
           onClick={handleNewChat}
           disabled={createThread.isPending}
         >
           <MessageSquarePlus className="size-4" />
+          Neuer Chat
         </Button>
       </div>
       <ScrollArea className="flex-1">

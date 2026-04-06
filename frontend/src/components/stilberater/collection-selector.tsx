@@ -1,4 +1,6 @@
+import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Popover,
   PopoverContent,
@@ -18,6 +20,7 @@ export function CollectionSelector({
   selectedIds,
   onSelectionChange,
 }: CollectionSelectorProps) {
+  const [open, setOpen] = useState(false)
   const { currentUser } = useAuth()
   const { data: collections } = useCollections(currentUser?.id ?? "")
 
@@ -35,7 +38,7 @@ export function CollectionSelector({
 
   return (
     <div className="flex items-center gap-2">
-      <Popover>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger className="inline-flex cursor-pointer shrink-0 items-center justify-center gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground">
           <FolderOpen className="size-4" />
           Collections
@@ -71,6 +74,14 @@ export function CollectionSelector({
                   {collection.name}
                 </button>
               ))}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="mt-1 w-full"
+                onClick={() => setOpen(false)}
+              >
+                Fertig
+              </Button>
             </div>
           )}
         </PopoverContent>

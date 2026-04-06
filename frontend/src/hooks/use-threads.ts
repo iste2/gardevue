@@ -24,14 +24,16 @@ export function useCreateThread() {
     mutationFn: async ({
       userId,
       title,
+      metadata,
     }: {
       userId: string
       title?: string
+      metadata?: Record<string, unknown>
     }) => {
       return mastraClient.createMemoryThread({
         title: title || "Neuer Chat",
         resourceId: userId,
-        metadata: { agent: AGENT_ID },
+        metadata: { agent: AGENT_ID, ...metadata },
         agentId: AGENT_ID,
       })
     },
@@ -54,6 +56,48 @@ export function useThreadMessages(threadId: string | null) {
       return result.messages ?? result
     },
     enabled: !!threadId,
+  })
+}
+
+export function useThread(threadId: string | null) {
+  return useQuery({
+    queryKey: ["thread", threadId],
+    queryFn: async () => {
+      if (!threadId) return null
+      const thread = mastraClient.getMemoryThread({
+        threadId,
+        agentId: AGENT_ID,
+      })
+      return thread.get()
+    },
+    enabled: !!threadId,
+  })
+}
+
+export function useUpdateThread() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      threadId,
+      title,
+      metadata,
+      resourceId,
+    }: {
+      threadId: string
+      title: string
+      metadata: Record<string, unknown>
+      resourceId: string
+    }) => {
+      const thread = mastraClient.getMemoryThread({
+        threadId,
+        agentId: AGENT_ID,
+      })
+      return thread.update({ title, metadata, resourceId })
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["threads"] })
+      queryClient.invalidateQueries({ queryKey: ["thread"] })
+    },
   })
 }
 
