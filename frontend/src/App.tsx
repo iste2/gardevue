@@ -1,9 +1,14 @@
-import { BrowserRouter, Routes, Route } from "react-router"
+import { BrowserRouter, Navigate, Routes, Route } from "react-router"
 
 import { AuthSync } from "@/components/auth/auth-sync"
 import { LoginPage } from "@/components/auth/login-page"
+import { AppLayout } from "@/components/layout/app-layout"
 import { ProtectedRoute } from "@/components/auth/protected-route"
-import HomePage from "@/pages/home"
+import BrowsePage from "@/pages/browse"
+import CollectionDetailPage from "@/pages/collection-detail"
+import CollectionsPage from "@/pages/collections"
+import ItemDetailPage from "@/pages/item-detail"
+import WardrobePage from "@/pages/wardrobe"
 
 export function App() {
   return (
@@ -12,7 +17,14 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<HomePage />} />
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<Navigate to="/wardrobe" replace />} />
+            <Route path="/wardrobe" element={<WardrobePage />} />
+            <Route path="/wardrobe/:id" element={<ItemDetailPage />} />
+            <Route path="/collections" element={<CollectionsPage />} />
+            <Route path="/collections/:id" element={<CollectionDetailPage />} />
+            <Route path="/browse" element={<BrowsePage />} />
+          </Route>
         </Route>
       </Routes>
     </BrowserRouter>
