@@ -12,15 +12,15 @@ interface ItemCardProps {
 export function ItemCard({ item, onClick }: ItemCardProps) {
   return (
     <Card
-      className="cursor-pointer p-0 transition-shadow hover:shadow-md"
+      className="group cursor-pointer overflow-hidden p-0 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
       onClick={onClick}
     >
-      <div className="relative">
+      <div className="relative overflow-hidden">
         <AspectRatio ratio={3 / 4}>
           <img
             src={getItemImageUrl(item, "300x400")}
             alt={item.description}
-            className="absolute inset-0 h-full w-full rounded-t-xl object-cover"
+            className="absolute inset-0 h-full w-full rounded-t-xl object-cover transition-transform duration-300 group-hover:scale-[1.02]"
           />
         </AspectRatio>
         {item.public && (

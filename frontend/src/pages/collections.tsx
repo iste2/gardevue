@@ -33,7 +33,7 @@ export default function CollectionsPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-4">
+    <div className="flex flex-1 flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Collections</h1>
         <Button size="sm" onClick={() => setFormOpen(true)}>

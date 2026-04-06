@@ -15,7 +15,7 @@ export function CollectionCard({
   return (
     <Card
       size="sm"
-      className="cursor-pointer transition-colors hover:bg-accent"
+      className="cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:bg-accent"
       onClick={onClick}
     >
       <CardHeader>

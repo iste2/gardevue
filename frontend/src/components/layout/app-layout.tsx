@@ -1,24 +1,18 @@
-import { Outlet } from "react-router"
+import { Outlet, useLocation } from "react-router"
 
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
-import { AppSidebar } from "./app-sidebar"
+import { AppHeader } from "./app-header"
 
 export function AppLayout() {
+  const location = useLocation()
+
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <header className="flex h-14 items-center gap-2 border-b px-4">
-          <SidebarTrigger />
-        </header>
-        <main className="flex-1 p-4">
+    <div className="min-h-svh bg-background">
+      <AppHeader />
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+        <div key={location.pathname} className="animate-in fade-in duration-300">
           <Outlet />
-        </main>
-      </SidebarInset>
-    </SidebarProvider>
+        </div>
+      </main>
+    </div>
   )
 }

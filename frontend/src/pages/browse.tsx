@@ -37,7 +37,7 @@ export default function BrowsePage() {
 
   if (!items || items.length === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center p-4">
+      <div className="flex flex-1 items-center justify-center">
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -54,7 +54,7 @@ export default function BrowsePage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-4">
+    <div className="flex flex-1 flex-col gap-6">
       <h1 className="text-2xl font-bold tracking-tight">Entdecken</h1>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">

@@ -86,7 +86,7 @@ export default function CollectionDetailPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-4">
+    <div className="flex flex-1 flex-col gap-6">
       <div className="flex flex-col gap-4">
         <Link
           to="/collections"
