@@ -35,6 +35,30 @@ user_auth() {
   json_val "token" "$resp"
 }
 
+# Upload a model with a face image via multipart/form-data.
+# Usage: upload_model "token" "name" "owner_id" "gender" "body_type" "height" "true|false" "/path/to/face.jpg"
+upload_model() {
+  local token="$1" name="$2" owner="$3" gender="$4" body_type="$5" height="$6" public="$7" image_path="$8"
+  local raw status resp
+  raw="$(curl -sf -w "\n%{http_code}" -X POST \
+    -H "Authorization: $token" \
+    -F "name=$name" \
+    -F "owner=$owner" \
+    -F "gender=$gender" \
+    -F "body_type=$body_type" \
+    -F "height=$height" \
+    -F "public=$public" \
+    -F "face_image=@$image_path" \
+    "${PB_URL}/api/collections/models/records" 2>&1)" || true
+  status="$(echo "$raw" | tail -1)"
+  resp="$(echo "$raw" | sed '$d')"
+  if [[ "$status" -lt 200 || "$status" -ge 300 ]]; then
+    echo "  Response: $resp" >&2
+    fail "upload_model returned HTTP $status"
+  fi
+  echo "$resp"
+}
+
 # Upload an item with an image via multipart/form-data.
 # Usage: upload_item "token" "description" "owner_id" "true|false" "/path/to/image.jpg"
 upload_item() {
@@ -99,7 +123,26 @@ BOB_ITEM1_RESP="$(upload_item "$BOB_TOKEN" "Hellblaues Jeanshemd mit Button-Down
 BOB_ITEM1_ID="$(json_val "id" "$BOB_ITEM1_RESP")"
 info "Bob item 1 (public): $BOB_ITEM1_ID"
 
-# ─── 5. Collections ─────────────────────────────────────────────────────────
+# ─── 5. Models ──────────────────────────────────────────────────────────────
+
+PERSONS_DIR="$FIXTURES_DIR/persons"
+
+info "Creating Alice's public model ..."
+ALICE_MODEL1_RESP="$(upload_model "$ALICE_TOKEN" "Sommerlook" "$ALICE_ID" "female" "mesomorph" "170" "true" "$PERSONS_DIR/frau-blond-laechelnd.jpg")"
+ALICE_MODEL1_ID="$(json_val "id" "$ALICE_MODEL1_RESP")"
+info "Alice model 1 (public): $ALICE_MODEL1_ID"
+
+info "Creating Alice's private model ..."
+ALICE_MODEL2_RESP="$(upload_model "$ALICE_TOKEN" "Abendlook" "$ALICE_ID" "female" "ectomorph" "165" "false" "$PERSONS_DIR/frau-dunkle-haare.jpg")"
+ALICE_MODEL2_ID="$(json_val "id" "$ALICE_MODEL2_RESP")"
+info "Alice model 2 (private): $ALICE_MODEL2_ID"
+
+info "Creating Bob's public model ..."
+BOB_MODEL1_RESP="$(upload_model "$BOB_TOKEN" "Casual" "$BOB_ID" "male" "mesomorph" "182" "true" "$PERSONS_DIR/mann-braune-haare.jpg")"
+BOB_MODEL1_ID="$(json_val "id" "$BOB_MODEL1_RESP")"
+info "Bob model 1 (public): $BOB_MODEL1_ID"
+
+# ─── 6. Collections ─────────────────────────────────────────────────────────
 
 info "Creating Alice's collection ..."
 ALICE_COLL_RESP="$(api_check "create Alice collection" POST "/api/collections/collections/records" "$ALICE_TOKEN" \
@@ -113,7 +156,7 @@ BOB_COLL_RESP="$(api_check "create Bob collection" POST "/api/collections/collec
 BOB_COLL_ID="$(json_val "id" "$BOB_COLL_RESP")"
 info "Bob collection: $BOB_COLL_ID"
 
-# ─── 6. Collection items ────────────────────────────────────────────────────
+# ─── 7. Collection items ────────────────────────────────────────────────────
 
 info "Adding Alice's public item to her collection ..."
 api_check "Alice collection_item" POST "/api/collections/collection_items/records" "$ALICE_TOKEN" \
@@ -127,7 +170,17 @@ info "Adding Bob's item to Bob's collection ..."
 api_check "Bob collection_item 2" POST "/api/collections/collection_items/records" "$BOB_TOKEN" \
   "{\"collection_ref\":\"$BOB_COLL_ID\",\"item\":\"$BOB_ITEM1_ID\"}" > /dev/null
 
-# ─── 7. Summary ──────────────────────────────────────────────────────────────
+# ─── 8. Collection models ──────────────────────────────────────────────────
+
+info "Adding Alice's public model to her collection ..."
+api_check "Alice collection_model" POST "/api/collections/collection_models/records" "$ALICE_TOKEN" \
+  "{\"collection_ref\":\"$ALICE_COLL_ID\",\"model\":\"$ALICE_MODEL1_ID\"}" > /dev/null
+
+info "Adding Alice's public model to Bob's collection ..."
+api_check "Bob collection_model" POST "/api/collections/collection_models/records" "$BOB_TOKEN" \
+  "{\"collection_ref\":\"$BOB_COLL_ID\",\"model\":\"$ALICE_MODEL1_ID\"}" > /dev/null
+
+# ─── 9. Summary ──────────────────────────────────────────────────────────────
 
 echo ""
 echo "=== Seed complete ==="
@@ -141,6 +194,11 @@ echo "Items:"
 echo "  Alice item 1 (public):  $ALICE_ITEM1_ID"
 echo "  Alice item 2 (private): $ALICE_ITEM2_ID"
 echo "  Bob item 1 (public):    $BOB_ITEM1_ID"
+echo ""
+echo "Models:"
+echo "  Alice model 1 (public):  $ALICE_MODEL1_ID"
+echo "  Alice model 2 (private): $ALICE_MODEL2_ID"
+echo "  Bob model 1 (public):    $BOB_MODEL1_ID"
 echo ""
 echo "Collections:"
 echo "  Alice 'Lieblingsstücke': $ALICE_COLL_ID"

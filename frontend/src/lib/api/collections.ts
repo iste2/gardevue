@@ -1,5 +1,5 @@
 import pb from "@/lib/pocketbase"
-import type { Collection, CollectionItem } from "@/lib/types"
+import type { Collection, CollectionItem, CollectionModel } from "@/lib/types"
 
 export function getCollections(userId: string) {
   return pb.collection("collections").getFullList<Collection>({
@@ -43,4 +43,25 @@ export function addItemToCollection(
 
 export function removeItemFromCollection(id: string) {
   return pb.collection("collection_items").delete(id)
+}
+
+export function getCollectionModels(collectionId: string) {
+  return pb.collection("collection_models").getFullList<CollectionModel>({
+    filter: `collection_ref = "${collectionId}"`,
+    expand: "model",
+  })
+}
+
+export function addModelToCollection(
+  collectionId: string,
+  modelId: string
+) {
+  return pb.collection("collection_models").create<CollectionModel>({
+    collection_ref: collectionId,
+    model: modelId,
+  })
+}
+
+export function removeModelFromCollection(id: string) {
+  return pb.collection("collection_models").delete(id)
 }

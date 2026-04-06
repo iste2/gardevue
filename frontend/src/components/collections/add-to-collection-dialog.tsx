@@ -18,29 +18,40 @@ import { useAuth } from "@/hooks/use-auth"
 import {
   useCollections,
   useAddToCollection,
+  useAddModelToCollection,
 } from "@/hooks/use-collections"
 
 interface AddToCollectionDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  itemId: string
+  itemId?: string
+  modelId?: string
 }
 
 export function AddToCollectionDialog({
   open,
   onOpenChange,
   itemId,
+  modelId,
 }: AddToCollectionDialogProps) {
   const { currentUser } = useAuth()
   const { data: collections, isLoading } = useCollections(currentUser?.id ?? "")
-  const addToCollection = useAddToCollection()
+  const addItemToCollection = useAddToCollection()
+  const addModelToCollection = useAddModelToCollection()
 
   const handleSelect = async (collectionId: string, collectionName: string) => {
     try {
-      await addToCollection.mutateAsync({
-        collectionId,
-        itemId,
-      })
+      if (modelId) {
+        await addModelToCollection.mutateAsync({
+          collectionId,
+          modelId,
+        })
+      } else if (itemId) {
+        await addItemToCollection.mutateAsync({
+          collectionId,
+          itemId,
+        })
+      }
       toast.success(`Zu ${collectionName} hinzugefügt`)
       onOpenChange(false)
     } catch {

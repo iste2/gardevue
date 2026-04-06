@@ -9,6 +9,9 @@ import {
   getCollectionItems,
   addItemToCollection,
   removeItemFromCollection,
+  getCollectionModels,
+  addModelToCollection,
+  removeModelFromCollection,
 } from "@/lib/api/collections"
 
 export function useCollections(userId: string) {
@@ -89,6 +92,40 @@ export function useRemoveFromCollection() {
     mutationFn: (id: string) => removeItemFromCollection(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["collection-items"] })
+    },
+  })
+}
+
+export function useCollectionModels(collectionId: string) {
+  return useQuery({
+    queryKey: ["collection-models", collectionId],
+    queryFn: () => getCollectionModels(collectionId),
+    enabled: !!collectionId,
+  })
+}
+
+export function useAddModelToCollection() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      collectionId,
+      modelId,
+    }: {
+      collectionId: string
+      modelId: string
+    }) => addModelToCollection(collectionId, modelId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["collection-models"] })
+    },
+  })
+}
+
+export function useRemoveModelFromCollection() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => removeModelFromCollection(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["collection-models"] })
     },
   })
 }

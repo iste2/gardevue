@@ -11,8 +11,10 @@ import {
 } from "@mastra/observability"
 import { weatherWorkflow } from "./workflows/weather-workflow"
 import { enhanceItemWorkflow } from "./workflows/enhance-item-workflow"
+import { generateModelWorkflow } from "./workflows/generate-model-workflow"
 import { weatherAgent } from "./agents/weather-agent"
 import { clothingAgent } from "./agents/clothing-agent"
+import { modelAgent } from "./agents/model-agent"
 import {
   toolCallAppropriatenessScorer,
   completenessScorer,
@@ -24,8 +26,8 @@ export const mastra = new Mastra({
     host: "0.0.0.0",
     port: Number(process.env.PORT) || 4111,
   },
-  workflows: { weatherWorkflow, enhanceItemWorkflow },
-  agents: { weatherAgent, clothingAgent },
+  workflows: { weatherWorkflow, enhanceItemWorkflow, generateModelWorkflow },
+  agents: { weatherAgent, clothingAgent, modelAgent },
   scorers: {
     toolCallAppropriatenessScorer,
     completenessScorer,

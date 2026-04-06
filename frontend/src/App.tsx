@@ -8,6 +8,8 @@ import BrowsePage from "@/pages/browse"
 import CollectionDetailPage from "@/pages/collection-detail"
 import CollectionsPage from "@/pages/collections"
 import ItemDetailPage from "@/pages/item-detail"
+import ModelDetailPage from "@/pages/model-detail"
+import ModelsPage from "@/pages/models"
 import WardrobePage from "@/pages/wardrobe"
 
 export function App() {
@@ -21,6 +23,8 @@ export function App() {
             <Route path="/" element={<Navigate to="/wardrobe" replace />} />
             <Route path="/wardrobe" element={<WardrobePage />} />
             <Route path="/wardrobe/:id" element={<ItemDetailPage />} />
+            <Route path="/models" element={<ModelsPage />} />
+            <Route path="/models/:id" element={<ModelDetailPage />} />
             <Route path="/collections" element={<CollectionsPage />} />
             <Route path="/collections/:id" element={<CollectionDetailPage />} />
             <Route path="/browse" element={<BrowsePage />} />

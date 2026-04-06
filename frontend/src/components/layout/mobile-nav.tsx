@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useAtomValue } from "jotai"
-import { FolderOpen, Globe, LogOut, Menu, Shirt } from "lucide-react"
+import { FolderOpen, Globe, LogOut, Menu, PersonStanding, Shirt } from "lucide-react"
 import { NavLink, useLocation } from "react-router"
 
 import { Button } from "@/components/ui/button"
@@ -17,6 +17,7 @@ import { ThemeToggle } from "./theme-toggle"
 
 const navItems = [
   { icon: Shirt, label: "Kleiderschrank", to: "/wardrobe" },
+  { icon: PersonStanding, label: "Models", to: "/models" },
   { icon: FolderOpen, label: "Collections", to: "/collections" },
   { icon: Globe, label: "Entdecken", to: "/browse" },
 ]

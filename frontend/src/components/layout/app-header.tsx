@@ -1,4 +1,4 @@
-import { FolderOpen, Globe, Shirt } from "lucide-react"
+import { FolderOpen, Globe, PersonStanding, Shirt } from "lucide-react"
 import { NavLink } from "react-router"
 
 import { ThemeToggle } from "./theme-toggle"
@@ -7,6 +7,7 @@ import { MobileNav } from "./mobile-nav"
 
 const navItems = [
   { icon: Shirt, label: "Kleiderschrank", to: "/wardrobe" },
+  { icon: PersonStanding, label: "Models", to: "/models" },
   { icon: FolderOpen, label: "Collections", to: "/collections" },
   { icon: Globe, label: "Entdecken", to: "/browse" },
 ]

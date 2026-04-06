@@ -29,14 +29,17 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { ItemCard } from "@/components/items/item-card"
+import { ModelCard } from "@/components/models/model-card"
 import { CollectionFormDialog } from "@/components/collections/collection-form-dialog"
 import {
   useCollection,
   useCollectionItems,
+  useCollectionModels,
   useDeleteCollection,
   useRemoveFromCollection,
+  useRemoveModelFromCollection,
 } from "@/hooks/use-collections"
-import type { Item } from "@/lib/types"
+import type { Item, Model } from "@/lib/types"
 
 export default function CollectionDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -46,8 +49,11 @@ export default function CollectionDetailPage() {
   )
   const { data: collectionItems, isLoading: itemsLoading } =
     useCollectionItems(id ?? "")
+  const { data: collectionModels, isLoading: modelsLoading } =
+    useCollectionModels(id ?? "")
   const deleteCollection = useDeleteCollection()
   const removeFromCollection = useRemoveFromCollection()
+  const removeModelFromCollection = useRemoveModelFromCollection()
 
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -55,6 +61,11 @@ export default function CollectionDetailPage() {
   const items =
     collectionItems
       ?.map((ci) => ci.expand?.item as Item)
+      .filter(Boolean) ?? []
+
+  const models =
+    collectionModels
+      ?.map((cm) => cm.expand?.model as Model)
       .filter(Boolean) ?? []
 
   const handleDelete = async () => {
@@ -77,13 +88,24 @@ export default function CollectionDetailPage() {
     }
   }
 
-  if (collectionLoading || itemsLoading) {
+  const handleRemoveModel = async (collectionModelId: string) => {
+    try {
+      await removeModelFromCollection.mutateAsync(collectionModelId)
+      toast.success("Model entfernt")
+    } catch {
+      toast.error("Fehler beim Entfernen")
+    }
+  }
+
+  if (collectionLoading || itemsLoading || modelsLoading) {
     return (
       <div className="flex flex-1 items-center justify-center">
         <Spinner />
       </div>
     )
   }
+
+  const isEmpty = items.length === 0 && models.length === 0
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -117,37 +139,69 @@ export default function CollectionDetailPage() {
         </div>
       </div>
 
-      {items.length === 0 ? (
+      {isEmpty ? (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <PackageIcon />
             </EmptyMedia>
-            <EmptyTitle>Keine Items</EmptyTitle>
+            <EmptyTitle>Keine Inhalte</EmptyTitle>
             <EmptyDescription>
-              Diese Collection enthält noch keine Items.
+              Diese Collection enthält noch keine Items oder Models.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {collectionItems?.map((ci) => {
-            const item = ci.expand?.item as Item | undefined
-            if (!item) return null
-            return (
-              <div key={ci.id} className="group relative">
-                <ItemCard item={item} />
-                <Button
-                  variant="destructive"
-                  size="icon-sm"
-                  className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100"
-                  onClick={() => handleRemoveItem(ci.id)}
-                >
-                  <XIcon className="size-4" />
-                </Button>
+        <div className="flex flex-col gap-6">
+          {items.length > 0 && (
+            <div className="flex flex-col gap-3">
+              <h2 className="text-lg font-semibold">Items</h2>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                {collectionItems?.map((ci) => {
+                  const item = ci.expand?.item as Item | undefined
+                  if (!item) return null
+                  return (
+                    <div key={ci.id} className="group relative">
+                      <ItemCard item={item} />
+                      <Button
+                        variant="destructive"
+                        size="icon-sm"
+                        className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100"
+                        onClick={() => handleRemoveItem(ci.id)}
+                      >
+                        <XIcon className="size-4" />
+                      </Button>
+                    </div>
+                  )
+                })}
               </div>
-            )
-          })}
+            </div>
+          )}
+
+          {models.length > 0 && (
+            <div className="flex flex-col gap-3">
+              <h2 className="text-lg font-semibold">Models</h2>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                {collectionModels?.map((cm) => {
+                  const model = cm.expand?.model as Model | undefined
+                  if (!model) return null
+                  return (
+                    <div key={cm.id} className="group relative">
+                      <ModelCard model={model} />
+                      <Button
+                        variant="destructive"
+                        size="icon-sm"
+                        className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100"
+                        onClick={() => handleRemoveModel(cm.id)}
+                      >
+                        <XIcon className="size-4" />
+                      </Button>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -165,7 +219,7 @@ export default function CollectionDetailPage() {
             <AlertDialogTitle>Collection löschen?</AlertDialogTitle>
             <AlertDialogDescription>
               Die Collection &quot;{collection?.name}&quot; wird unwiderruflich
-              gelöscht. Die enthaltenen Items bleiben erhalten.
+              gelöscht. Die enthaltenen Items und Models bleiben erhalten.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

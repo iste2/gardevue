@@ -16,3 +16,19 @@ export interface CollectionItem extends RecordModel {
   collection_ref: string
   item: string
 }
+
+export interface Model extends RecordModel {
+  face_image: string
+  generated_image: string
+  gender: "male" | "female" | "diverse"
+  body_type: "ectomorph" | "mesomorph" | "endomorph"
+  height: number
+  name: string
+  owner: string
+  public: boolean
+}
+
+export interface CollectionModel extends RecordModel {
+  collection_ref: string
+  model: string
+}
