@@ -10,7 +10,9 @@ import {
   SensitiveDataFilter,
 } from "@mastra/observability"
 import { weatherWorkflow } from "./workflows/weather-workflow"
+import { enhanceItemWorkflow } from "./workflows/enhance-item-workflow"
 import { weatherAgent } from "./agents/weather-agent"
+import { clothingAgent } from "./agents/clothing-agent"
 import {
   toolCallAppropriatenessScorer,
   completenessScorer,
@@ -18,8 +20,8 @@ import {
 } from "./scorers/weather-scorer"
 
 export const mastra = new Mastra({
-  workflows: { weatherWorkflow },
-  agents: { weatherAgent },
+  workflows: { weatherWorkflow, enhanceItemWorkflow },
+  agents: { weatherAgent, clothingAgent },
   scorers: {
     toolCallAppropriatenessScorer,
     completenessScorer,

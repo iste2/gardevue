@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react"
 import { toast } from "sonner"
 
 import {
@@ -6,12 +7,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/hooks/use-auth"
 import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
+import { enhanceItem, type EnhanceItemResult } from "@/lib/api/enhance-item"
 import { getItemImageUrl } from "@/lib/api/items"
 import type { Item } from "@/lib/types"
 
+import { AiResultPreview } from "./ai-result-preview"
 import { ItemForm } from "./item-form"
+
+type WizardStep = "form" | "ai-loading" | "ai-result"
 
 interface ItemFormDialogProps {
   open: boolean
@@ -27,6 +33,18 @@ export function ItemFormDialog({ open, onOpenChange, item }: ItemFormDialogProps
   const isEdit = !!item
   const isSubmitting = createItem.isPending || updateItem.isPending
 
+  const [step, setStep] = useState<WizardStep>("form")
+  const [aiResult, setAiResult] = useState<EnhanceItemResult | null>(null)
+  const [formPublic, setFormPublic] = useState(false)
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) {
+      setStep("form")
+      setAiResult(null)
+    }
+    onOpenChange(nextOpen)
+  }
+
   function handleSubmit(data: FormData) {
     if (!currentUser) return
 
@@ -38,7 +56,7 @@ export function ItemFormDialog({ open, onOpenChange, item }: ItemFormDialogProps
         {
           onSuccess: () => {
             toast.success("Item aktualisiert")
-            onOpenChange(false)
+            handleOpenChange(false)
           },
           onError: () => {
             toast.error("Fehler beim Aktualisieren")
@@ -49,7 +67,7 @@ export function ItemFormDialog({ open, onOpenChange, item }: ItemFormDialogProps
       createItem.mutate(data, {
         onSuccess: () => {
           toast.success("Item erstellt")
-          onOpenChange(false)
+          handleOpenChange(false)
         },
         onError: () => {
           toast.error("Fehler beim Erstellen")
@@ -57,6 +75,48 @@ export function ItemFormDialog({ open, onOpenChange, item }: ItemFormDialogProps
       })
     }
   }
+
+  const handleAiEnhance = useCallback(
+    async (data: FormData) => {
+      const imageFile = data.get("image") as File | null
+      const description = data.get("description") as string
+      const isPublic = data.get("public") === "true"
+
+      if (!imageFile) return
+
+      setFormPublic(isPublic)
+      setStep("ai-loading")
+
+      try {
+        const result = await enhanceItem(imageFile, description)
+        setAiResult(result)
+        setStep("ai-result")
+      } catch {
+        toast.error("KI-Optimierung fehlgeschlagen")
+        setStep("form")
+      }
+    },
+    []
+  )
+
+  function handleAcceptAiResult() {
+    if (!aiResult) return
+
+    const formData = new FormData()
+    formData.append("image", aiResult.imageFile)
+    formData.append("description", aiResult.description)
+    formData.append("public", String(formPublic))
+    handleSubmit(formData)
+  }
+
+  const dialogTitle =
+    step === "ai-loading"
+      ? "KI-Optimierung"
+      : step === "ai-result"
+        ? "KI-Ergebnis"
+        : isEdit
+          ? "Item bearbeiten"
+          : "Neues Item"
 
   const defaultValues = isEdit
     ? {
@@ -67,18 +127,39 @@ export function ItemFormDialog({ open, onOpenChange, item }: ItemFormDialogProps
     : undefined
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>
-            {isEdit ? "Item bearbeiten" : "Neues Item"}
-          </DialogTitle>
+          <DialogTitle>{dialogTitle}</DialogTitle>
         </DialogHeader>
-        <ItemForm
-          defaultValues={defaultValues}
-          onSubmit={handleSubmit}
-          isSubmitting={isSubmitting}
-        />
+
+        {step === "form" && (
+          <ItemForm
+            defaultValues={defaultValues}
+            onSubmit={handleSubmit}
+            onAiEnhance={isEdit ? undefined : handleAiEnhance}
+            isSubmitting={isSubmitting}
+          />
+        )}
+
+        {step === "ai-loading" && (
+          <div className="flex flex-col items-center justify-center gap-3 py-12">
+            <Spinner className="size-8" />
+            <p className="text-sm text-muted-foreground">
+              KI optimiert dein Kleidungsstück...
+            </p>
+          </div>
+        )}
+
+        {step === "ai-result" && aiResult && (
+          <AiResultPreview
+            imageFile={aiResult.imageFile}
+            description={aiResult.description}
+            onAccept={handleAcceptAiResult}
+            onBack={() => setStep("form")}
+            isSubmitting={isSubmitting}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

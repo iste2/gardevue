@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { SparklesIcon } from "lucide-react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 
@@ -27,10 +28,11 @@ interface ItemFormProps {
     imageUrl?: string
   }
   onSubmit: (data: FormData) => void
+  onAiEnhance?: (data: FormData) => void
   isSubmitting: boolean
 }
 
-export function ItemForm({ defaultValues, onSubmit, isSubmitting }: ItemFormProps) {
+export function ItemForm({ defaultValues, onSubmit, onAiEnhance, isSubmitting }: ItemFormProps) {
   const isEdit = !!defaultValues
 
   const form = useForm<ItemFormValues>({
@@ -116,9 +118,31 @@ export function ItemForm({ defaultValues, onSubmit, isSubmitting }: ItemFormProp
         />
       </FieldGroup>
 
-      <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Speichern..." : "Speichern"}
-      </Button>
+      <div className="flex gap-2">
+        {onAiEnhance && (
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1"
+            disabled={isSubmitting}
+            onClick={() => form.handleSubmit((values) => {
+              const formData = new FormData()
+              if (values.image) {
+                formData.append("image", values.image)
+              }
+              formData.append("description", values.description)
+              formData.append("public", String(values.public))
+              onAiEnhance(formData)
+            })()}
+          >
+            <SparklesIcon className="mr-2 size-4" />
+            KI optimieren
+          </Button>
+        )}
+        <Button type="submit" className="flex-1" disabled={isSubmitting}>
+          {isSubmitting ? "Speichern..." : "Speichern"}
+        </Button>
+      </div>
     </form>
   )
 }
