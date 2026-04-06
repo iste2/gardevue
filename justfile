@@ -193,11 +193,15 @@ pb-clean:
 # Full Stack
 # =====================
 
-# Start PocketBase with seed and frontend dev server
+# Start PocketBase with seed, Mastra and frontend dev server
 dev name="default":
     #!/usr/bin/env bash
     set -euo pipefail
     just pb-seed {{name}}
+    echo "── Starting Mastra dev server ..."
+    cd mastra && bun run dev -- --port {{MA_PORT}} > /tmp/mastra-dev.log 2>&1 &
+    MA_PID=$!
+    echo "  Mastra PID: $MA_PID (log: /tmp/mastra-dev.log)"
     echo "── Starting frontend dev server ..."
     cd frontend && VITE_POCKETBASE_URL="http://127.0.0.1:{{PB_PORT}}" bun run dev -- --port {{FE_PORT}}
 
