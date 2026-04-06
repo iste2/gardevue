@@ -194,7 +194,7 @@ pb-clean:
 # =====================
 
 # Start PocketBase with seed, Mastra and frontend dev server
-dev name="default":
+dev name="public-fixtures":
     #!/usr/bin/env bash
     set -euo pipefail
     just pb-seed {{name}}
