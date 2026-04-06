@@ -3,6 +3,7 @@ pocketbase/pb_data/
 
 # PocketBase build artifacts
 pocketbase/pocketbase-server
+pocketbase/pocketbase-template
 pocketbase/coverage.out
 pocketbase/coverage.html
 
