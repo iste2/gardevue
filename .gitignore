@@ -7,6 +7,9 @@ pocketbase/pocketbase-template
 pocketbase/coverage.out
 pocketbase/coverage.html
 
+# Mastra build artifacts
+mastra/src/mastra/public/
+
 # Environment files
 .env
 
