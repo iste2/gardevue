@@ -1,0 +1,19 @@
+pre-commit:
+  parallel: true
+  commands:
+    frontend-lint:
+      glob: "frontend/**/*.{ts,tsx}"
+      root: "frontend/"
+      run: bunx eslint --fix {staged_files} && bunx prettier --write {staged_files}
+    go-format:
+      glob: "pocketbase/**/*.go"
+      root: "pocketbase/"
+      run: goimports -w -local pocketbase-template {staged_files}
+    go-lint:
+      glob: "pocketbase/**/*.go"
+      root: "pocketbase/"
+      run: golangci-lint run
+    go-test:
+      glob: "pocketbase/**/*.go"
+      root: "pocketbase/"
+      run: go test ./...

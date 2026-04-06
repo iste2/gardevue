@@ -1,0 +1,15 @@
+# PocketBase runtime data
+pocketbase/pb_data/
+
+# PocketBase build artifacts
+pocketbase/pocketbase-server
+pocketbase/coverage.out
+pocketbase/coverage.html
+
+# Environment files
+.env
+
+# E2E test artifacts
+e2e-reports/
+.playwright/
+.playwright-cli/

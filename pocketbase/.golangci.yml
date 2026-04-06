@@ -1,0 +1,30 @@
+version: "2"
+
+run:
+  timeout: 3m
+
+formatters:
+  enable:
+    - goimports
+  settings:
+    goimports:
+      local-prefixes: pocketbase-template
+
+linters:
+  enable:
+    - gocritic
+    - misspell
+    - nolintlint
+    - revive
+  settings:
+    revive:
+      rules:
+        - name: blank-imports
+        - name: exported
+        - name: package-comments
+          disabled: true
+        - name: unreachable-code
+        - name: unused-parameter
+    nolintlint:
+      require-explanation: true
+      require-specific: true
