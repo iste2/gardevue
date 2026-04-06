@@ -29,6 +29,7 @@ import { CollectionPreview } from "@/components/stilberater/collection-preview"
 import { OutfitMessage } from "@/components/stilberater/outfit-message"
 
 import { mastraClient } from "@/lib/mastra"
+import pb from "@/lib/pocketbase"
 import { buildCollectionContext } from "@/lib/api/collection-context"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuth } from "@/hooks/use-auth"
@@ -236,6 +237,7 @@ export default function StilberaterPage() {
               thread: threadId!,
               resource: currentUser.id,
             },
+            requestContext: { "pb-token": pb.authStore.token },
           }
         )
 

@@ -16,32 +16,6 @@ export const POSE_PRESETS: Record<string, string> = {
 const poseKeys = Object.keys(POSE_PRESETS) as [string, ...string[]]
 
 const PB_URL = process.env.POCKETBASE_URL || "http://localhost:8090"
-const PB_ADMIN_EMAIL = process.env.PB_ADMIN_EMAIL || "admin@test.local"
-const PB_ADMIN_PASSWORD = process.env.PB_ADMIN_PASSWORD || "testpass123456"
-
-let cachedToken: { token: string; expiresAt: number } | null = null
-
-async function getPbAuthToken(): Promise<string> {
-  if (cachedToken && Date.now() < cachedToken.expiresAt) {
-    return cachedToken.token
-  }
-  const resp = await fetch(
-    `${PB_URL}/api/collections/_superusers/auth-with-password`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        identity: PB_ADMIN_EMAIL,
-        password: PB_ADMIN_PASSWORD,
-      }),
-    }
-  )
-  if (!resp.ok) throw new Error(`PocketBase auth failed: ${resp.status}`)
-  const data = await resp.json()
-  // Cache token for 10 minutes
-  cachedToken = { token: data.token, expiresAt: Date.now() + 10 * 60 * 1000 }
-  return data.token
-}
 
 const outfitImageAgent = new Agent({
   id: "outfit-image-agent",
@@ -84,9 +58,8 @@ function cleanId(id: string): string {
   return id.replace(/^\[|\]$/g, "")
 }
 
-async function resolveItemImageUrl(itemId: string): Promise<string> {
+async function resolveItemImageUrl(itemId: string, token: string): Promise<string> {
   const id = cleanId(itemId)
-  const token = await getPbAuthToken()
   const resp = await fetch(`${PB_URL}/api/collections/items/records/${id}`, {
     headers: { Authorization: token },
   })
@@ -95,9 +68,8 @@ async function resolveItemImageUrl(itemId: string): Promise<string> {
   return `${PB_URL}/api/files/${record.collectionId}/${record.id}/${record.image}`
 }
 
-async function resolveModelImageUrl(modelId: string): Promise<string> {
+async function resolveModelImageUrl(modelId: string, token: string): Promise<string> {
   const id = cleanId(modelId)
-  const token = await getPbAuthToken()
   const resp = await fetch(`${PB_URL}/api/collections/models/records/${id}`, {
     headers: { Authorization: token },
   })
@@ -137,11 +109,14 @@ export const generateOutfitTool = createTool({
     imageBase64: z.string(),
     imageMimeType: z.string(),
   }),
-  execute: async (inputData) => {
+  execute: async (inputData, context) => {
+    const pbToken = context?.requestContext?.get("pb-token") as string
+    if (!pbToken) throw new Error("PocketBase auth token missing from request context")
+
     // Resolve image URLs from PocketBase IDs
-    const modelImageUrl = await resolveModelImageUrl(inputData.modelId)
+    const modelImageUrl = await resolveModelImageUrl(inputData.modelId, pbToken)
     const itemImageUrls = await Promise.all(
-      inputData.itemIds.map((id) => resolveItemImageUrl(id))
+      inputData.itemIds.map((id) => resolveItemImageUrl(id, pbToken))
     )
 
     const modelImage = await fetchImageAsBase64(modelImageUrl)
