@@ -16,6 +16,32 @@ export const POSE_PRESETS: Record<string, string> = {
 const poseKeys = Object.keys(POSE_PRESETS) as [string, ...string[]]
 
 const PB_URL = process.env.POCKETBASE_URL || "http://localhost:8090"
+const PB_ADMIN_EMAIL = process.env.PB_ADMIN_EMAIL || "admin@test.local"
+const PB_ADMIN_PASSWORD = process.env.PB_ADMIN_PASSWORD || "testpass123456"
+
+let cachedToken: { token: string; expiresAt: number } | null = null
+
+async function getPbAuthToken(): Promise<string> {
+  if (cachedToken && Date.now() < cachedToken.expiresAt) {
+    return cachedToken.token
+  }
+  const resp = await fetch(
+    `${PB_URL}/api/collections/_superusers/auth-with-password`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        identity: PB_ADMIN_EMAIL,
+        password: PB_ADMIN_PASSWORD,
+      }),
+    }
+  )
+  if (!resp.ok) throw new Error(`PocketBase auth failed: ${resp.status}`)
+  const data = await resp.json()
+  // Cache token for 10 minutes
+  cachedToken = { token: data.token, expiresAt: Date.now() + 10 * 60 * 1000 }
+  return data.token
+}
 
 const outfitImageAgent = new Agent({
   id: "outfit-image-agent",
@@ -53,16 +79,29 @@ async function fetchImageAsBase64(url: string): Promise<{
   return { base64, mimeType }
 }
 
+// Strip surrounding brackets that the agent may include from context format "[id]"
+function cleanId(id: string): string {
+  return id.replace(/^\[|\]$/g, "")
+}
+
 async function resolveItemImageUrl(itemId: string): Promise<string> {
-  const resp = await fetch(`${PB_URL}/api/collections/items/records/${itemId}`)
-  if (!resp.ok) throw new Error(`Item ${itemId} not found`)
+  const id = cleanId(itemId)
+  const token = await getPbAuthToken()
+  const resp = await fetch(`${PB_URL}/api/collections/items/records/${id}`, {
+    headers: { Authorization: token },
+  })
+  if (!resp.ok) throw new Error(`Item ${id} not found`)
   const record = await resp.json()
   return `${PB_URL}/api/files/${record.collectionId}/${record.id}/${record.image}`
 }
 
 async function resolveModelImageUrl(modelId: string): Promise<string> {
-  const resp = await fetch(`${PB_URL}/api/collections/models/records/${modelId}`)
-  if (!resp.ok) throw new Error(`Model ${modelId} not found`)
+  const id = cleanId(modelId)
+  const token = await getPbAuthToken()
+  const resp = await fetch(`${PB_URL}/api/collections/models/records/${id}`, {
+    headers: { Authorization: token },
+  })
+  if (!resp.ok) throw new Error(`Model ${id} not found`)
   const record = await resp.json()
   const imageFile = record.generated_image || record.face_image
   return `${PB_URL}/api/files/${record.collectionId}/${record.id}/${imageFile}`
