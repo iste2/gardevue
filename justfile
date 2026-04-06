@@ -11,6 +11,7 @@ BINARY_NAME := "pocketbase-server"
 GO_MODULE := "pocketbase-template"
 PB_PORT := env("PB_PORT", "8090")
 FE_PORT := env("FE_PORT", "5173")
+MA_PORT := env("MA_PORT", "4111")
 
 # =====================
 # Frontend (React/Vite)
@@ -47,6 +48,38 @@ fe-test-run:
 # Preview frontend production build
 fe-preview:
     cd frontend && bun run preview -- --port {{FE_PORT}}
+
+# =====================
+# Mastra (AI Agents)
+# =====================
+
+# Start Mastra dev server (Studio)
+ma-dev:
+    cd mastra && bun run dev -- --port {{MA_PORT}}
+
+# Build Mastra for production
+ma-build:
+    cd mastra && bun run build
+
+# Lint Mastra code
+ma-lint:
+    cd mastra && bun run lint
+
+# Format Mastra code
+ma-format:
+    cd mastra && bun run format
+
+# Typecheck Mastra
+ma-typecheck:
+    cd mastra && bun run typecheck
+
+# Run Mastra tests (watch mode)
+ma-test:
+    cd mastra && bun run test
+
+# Run Mastra tests (single run)
+ma-test-run:
+    cd mastra && bun run test:run
 
 # =====================
 # Backend (PocketBase/Go)
@@ -168,11 +201,11 @@ dev name="default":
     echo "── Starting frontend dev server ..."
     cd frontend && VITE_POCKETBASE_URL="http://127.0.0.1:{{PB_PORT}}" bun run dev -- --port {{FE_PORT}}
 
-# Run all checks (frontend + backend)
-check: fe-lint fe-typecheck fe-test-run pb-check
+# Run all checks (frontend + mastra + backend)
+check: fe-lint fe-typecheck fe-test-run ma-lint ma-typecheck ma-test-run pb-check
 
 # Run all tests
-test: fe-test-run pb-test
+test: fe-test-run ma-test-run pb-test
 
 # Clean all build artifacts
 clean: pb-clean
