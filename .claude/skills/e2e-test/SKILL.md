@@ -1,23 +1,24 @@
 ---
 name: e2e-test
-description: "End-to-end-Test gegen den Full-Stack (PocketBase + React) durchführen. Nutzt playwright-cli für interaktive Browser-Steuerung. Startet Seed + Dev-Stack, führt Testszenario durch und erstellt einen Report."
-argument-hint: "[seed:] [pb-port:] [fe-port:] <Testszenario-Beschreibung>"
+description: "End-to-end-Test gegen den Full-Stack (PocketBase + React + Mastra) durchführen. Nutzt playwright-cli für interaktive Browser-Steuerung. Startet Seed + Dev-Stack, führt Testszenario durch und erstellt einen Report."
+argument-hint: "[seed:] [pb-port:] [fe-port:] [ma-port:] <Testszenario-Beschreibung>"
 allowed-tools: Bash Read Grep Glob Write
 ---
 
 # E2E-Test durchführen
 
-Führe einen End-to-end-Test gegen die laufende Anwendung (PocketBase + React) durch. Nutze `playwright-cli` für die Browser-Steuerung und erstelle einen Report.
+Führe einen End-to-end-Test gegen die laufende Anwendung (PocketBase + React, optional Mastra) durch. Nutze `playwright-cli` für die Browser-Steuerung und erstelle einen Report.
 
 ## 1. Argumente parsen
 
-- Format: `[seed-name:] [pb-port:NNNN] [fe-port:NNNN] Beschreibung des Testszenarios`
+- Format: `[seed-name:] [pb-port:NNNN] [fe-port:NNNN] [ma-port:NNNN] Beschreibung des Testszenarios`
 - Wenn ein Token vor einem Doppelpunkt steht, ist das der Seed-Name:
   - `basic: Prüfe ob die Homepage lädt` → Seed `basic`, Szenario: "Prüfe ob die Homepage lädt"
   - `login-flow: Teste Login und Redirect` → Seed `login-flow`
 - `pb-port:NNNN` → PocketBase-Port (default: `8090`)
 - `fe-port:NNNN` → Frontend-Port (default: `5173`)
-  - Beispiel: `basic: pb-port:8091 fe-port:5174 Prüfe ob die Homepage lädt`
+- `ma-port:NNNN` → Mastra-Port (default: `4111`)
+  - Beispiel: `basic: pb-port:8091 fe-port:5174 ma-port:4112 Teste alles`
 - Ohne Doppelpunkt: gesamter Text ist das Szenario, wähle den passenden Seed (default: `basic`)
 - Ohne Argumente: Frage den User nach dem Testszenario
 
@@ -48,7 +49,18 @@ for i in $(seq 1 30); do
 done
 ```
 
-Prüfe, dass beide Services laufen bevor du weitermachst.
+```bash
+# Mastra Dev Server im Hintergrund starten
+MA_PORT=<ma-port> just ma-dev &
+
+# Warten bis Mastra erreichbar ist
+for i in $(seq 1 30); do
+  curl -sf http://localhost:<ma-port> > /dev/null 2>&1 && break
+  sleep 1
+done
+```
+
+Prüfe, dass alle drei Services laufen bevor du weitermachst.
 
 ## 4. Testszenario mit playwright-cli durchführen
 
@@ -145,6 +157,9 @@ playwright-cli close
 
 # Frontend-Dev-Server stoppen
 kill $(lsof -ti :<fe-port>) 2>/dev/null || true
+
+# Mastra stoppen
+kill $(lsof -ti :<ma-port>) 2>/dev/null || true
 
 # PocketBase stoppen
 kill $(lsof -ti :<pb-port>) 2>/dev/null || true
