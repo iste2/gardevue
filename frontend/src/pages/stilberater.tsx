@@ -3,12 +3,7 @@ import type { UIMessage } from "ai"
 import { nanoid } from "nanoid"
 import { Sparkles } from "lucide-react"
 
-import {
-  Conversation,
-  ConversationContent,
-  ConversationEmptyState,
-  ConversationScrollButton,
-} from "@/components/ai-elements/conversation"
+import { ConversationEmptyState } from "@/components/ai-elements/conversation"
 import {
   Message,
   MessageContent,
@@ -54,14 +49,19 @@ export default function StilberaterPage() {
     Record<string, ToolResultData>
   >({})
   const contextSentRef = useRef(false)
+  const isManualSwitchRef = useRef(false)
   const createThread = useCreateThread()
 
   const { data: threadMessages } = useThreadMessages(activeThreadId)
 
-  // Load thread messages when switching threads
+  // Load thread messages only on manual thread switch (not during streaming)
   useEffect(() => {
+    if (!isManualSwitchRef.current) return
+    isManualSwitchRef.current = false
+
     if (!activeThreadId) {
       setMessages([])
+      setToolResults({})
       contextSentRef.current = false
       return
     }
@@ -79,12 +79,14 @@ export default function StilberaterPage() {
       }))
 
     setMessages(uiMessages)
+    setToolResults({})
     if (uiMessages.length > 0) {
       contextSentRef.current = true
     }
   }, [threadMessages, activeThreadId])
 
   const handleSelectThread = useCallback((threadId: string) => {
+    isManualSwitchRef.current = true
     setActiveThreadId(threadId || null)
     contextSentRef.current = false
   }, [])
@@ -232,8 +234,8 @@ export default function StilberaterPage() {
         </div>
 
         {/* Chat Area */}
-        <Conversation className="flex-1">
-          <ConversationContent>
+        <div className="relative flex-1 overflow-y-auto">
+          <div className="flex flex-col gap-6 p-4">
             {messages.length === 0 ? (
               <ConversationEmptyState
                 title="Stilberater"
@@ -285,9 +287,8 @@ export default function StilberaterPage() {
                 Denkt nach...
               </div>
             )}
-          </ConversationContent>
-          <ConversationScrollButton />
-        </Conversation>
+          </div>
+        </div>
 
         {/* Prompt Input */}
         <div className="border-t p-4">

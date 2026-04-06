@@ -1,14 +1,45 @@
-import pb from "@/lib/pocketbase"
 import { getCollectionItems, getCollectionModels } from "@/lib/api/collections"
 import { getItemImageUrl } from "@/lib/api/items"
 import { getModelImageUrl } from "@/lib/api/models"
 import type { Item, Model } from "@/lib/types"
 
-export async function buildCollectionContext(collectionIds: string[]): Promise<{
+interface ItemContext {
+  id: string
+  description: string
+  imageUrl: string
+}
+
+interface ModelContext {
+  id: string
+  name: string
+  gender: string
+  bodyType: string
+  height: number
+  imageUrl: string
+}
+
+export interface CollectionContext {
   contextMessage: string
   items: Item[]
   models: Model[]
-}> {
+  itemContexts: ItemContext[]
+  modelContexts: ModelContext[]
+}
+
+const genderLabels: Record<string, string> = {
+  male: "männlich",
+  female: "weiblich",
+  diverse: "divers",
+}
+const bodyTypeLabels: Record<string, string> = {
+  ectomorph: "schlank",
+  mesomorph: "athletisch",
+  endomorph: "kräftig",
+}
+
+export async function buildCollectionContext(
+  collectionIds: string[]
+): Promise<CollectionContext> {
   const itemsMap = new Map<string, Item>()
   const modelsMap = new Map<string, Model>()
 
@@ -38,24 +69,29 @@ export async function buildCollectionContext(collectionIds: string[]): Promise<{
   const items = Array.from(itemsMap.values())
   const models = Array.from(modelsMap.values())
 
-  const genderLabels: Record<string, string> = {
-    male: "männlich",
-    female: "weiblich",
-    diverse: "divers",
-  }
-  const bodyTypeLabels: Record<string, string> = {
-    ectomorph: "schlank",
-    mesomorph: "athletisch",
-    endomorph: "kräftig",
-  }
+  // Build compact context for the agent (no URLs — those go in tool calls)
+  const itemContexts: ItemContext[] = items.map((item) => ({
+    id: item.id,
+    description: item.description,
+    imageUrl: getItemImageUrl(item),
+  }))
 
+  const modelContexts: ModelContext[] = models.map((model) => ({
+    id: model.id,
+    name: model.name || "Unbenannt",
+    gender: model.gender,
+    bodyType: model.body_type,
+    height: model.height,
+    imageUrl: getModelImageUrl(model),
+  }))
+
+  // Compact context message (no URLs to save tokens)
   let contextMessage = ""
 
   if (items.length > 0) {
     contextMessage += "Verfügbare Kleidungsstücke:\n"
-    for (const item of items) {
-      const imageUrl = getItemImageUrl(item)
-      contextMessage += `- [ID: ${item.id}] ${item.description} (Bild: ${imageUrl})\n`
+    for (const ctx of itemContexts) {
+      contextMessage += `- [${ctx.id}] ${ctx.description}\n`
     }
   } else {
     contextMessage += "Keine Kleidungsstücke in den ausgewählten Collections.\n"
@@ -65,16 +101,14 @@ export async function buildCollectionContext(collectionIds: string[]): Promise<{
 
   if (models.length > 0) {
     contextMessage += "Verfügbare Models:\n"
-    for (const model of models) {
-      const imageUrl = getModelImageUrl(model)
-      const gender = genderLabels[model.gender] || model.gender
-      const bodyType = bodyTypeLabels[model.body_type] || model.body_type
-      const name = model.name ? `"${model.name}" ` : ""
-      contextMessage += `- [ID: ${model.id}] ${name}(${gender}, ${bodyType}, ${model.height}cm) (Bild: ${imageUrl})\n`
+    for (const ctx of modelContexts) {
+      const gender = genderLabels[ctx.gender] || ctx.gender
+      const bodyType = bodyTypeLabels[ctx.bodyType] || ctx.bodyType
+      contextMessage += `- [${ctx.id}] "${ctx.name}" (${gender}, ${bodyType}, ${ctx.height}cm)\n`
     }
   } else {
     contextMessage += "Keine Models in den ausgewählten Collections.\n"
   }
 
-  return { contextMessage, items, models }
+  return { contextMessage, items, models, itemContexts, modelContexts }
 }

@@ -15,6 +15,8 @@ export const POSE_PRESETS: Record<string, string> = {
 
 const poseKeys = Object.keys(POSE_PRESETS) as [string, ...string[]]
 
+const PB_URL = process.env.POCKETBASE_URL || "http://localhost:8090"
+
 const outfitImageAgent = new Agent({
   id: "outfit-image-agent",
   name: "Outfit Image Agent",
@@ -51,24 +53,38 @@ async function fetchImageAsBase64(url: string): Promise<{
   return { base64, mimeType }
 }
 
+async function resolveItemImageUrl(itemId: string): Promise<string> {
+  const resp = await fetch(`${PB_URL}/api/collections/items/records/${itemId}`)
+  if (!resp.ok) throw new Error(`Item ${itemId} not found`)
+  const record = await resp.json()
+  return `${PB_URL}/api/files/${record.collectionId}/${record.id}/${record.image}`
+}
+
+async function resolveModelImageUrl(modelId: string): Promise<string> {
+  const resp = await fetch(`${PB_URL}/api/collections/models/records/${modelId}`)
+  if (!resp.ok) throw new Error(`Model ${modelId} not found`)
+  const record = await resp.json()
+  const imageFile = record.generated_image || record.face_image
+  return `${PB_URL}/api/files/${record.collectionId}/${record.id}/${imageFile}`
+}
+
 export const generateOutfitTool = createTool({
   id: "generate-outfit",
   description:
-    "Generiert ein fotorealistisches Bild eines Outfits: ein Model trägt die angegebenen Kleidungsstücke in einer bestimmten Pose. Gibt das Bild als Base64 zurück.",
+    "Generiert ein fotorealistisches Bild eines Outfits: ein Model trägt die angegebenen Kleidungsstücke in einer bestimmten Pose. Akzeptiert Item-IDs und Model-ID, löst die Bilder automatisch auf.",
   inputSchema: z.object({
-    itemImageUrls: z
-      .array(z.string().url())
-      .describe("Vollständige PocketBase-URLs der Item-Bilder"),
+    itemIds: z
+      .array(z.string())
+      .describe("PocketBase-IDs der Kleidungsstücke"),
     itemDescriptions: z
       .array(z.string())
       .describe("Beschreibungen der Kleidungsstücke"),
-    modelImageUrl: z
+    modelId: z
       .string()
-      .url()
-      .describe("Vollständige PocketBase-URL des Model-Bildes (generated_image)"),
+      .describe("PocketBase-ID des Models"),
     modelDescription: z
       .string()
-      .describe("Beschreibung des Models (z.B. 'weiblich, athletisch, 175cm')"),
+      .describe("Beschreibung des Models (z.B. 'Max, männlich, athletisch, 180cm')"),
     dressingInstruction: z
       .string()
       .describe(
@@ -83,10 +99,15 @@ export const generateOutfitTool = createTool({
     imageMimeType: z.string(),
   }),
   execute: async (inputData) => {
-    const modelImage = await fetchImageAsBase64(inputData.modelImageUrl)
+    // Resolve image URLs from PocketBase IDs
+    const modelImageUrl = await resolveModelImageUrl(inputData.modelId)
+    const itemImageUrls = await Promise.all(
+      inputData.itemIds.map((id) => resolveItemImageUrl(id))
+    )
 
+    const modelImage = await fetchImageAsBase64(modelImageUrl)
     const itemImages = await Promise.all(
-      inputData.itemImageUrls.map((url) => fetchImageAsBase64(url))
+      itemImageUrls.map((url) => fetchImageAsBase64(url))
     )
 
     const poseDescription = POSE_PRESETS[inputData.pose] || inputData.pose
