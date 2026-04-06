@@ -32,3 +32,12 @@ export interface CollectionModel extends RecordModel {
   collection_ref: string
   model: string
 }
+
+export interface Outfit extends RecordModel {
+  items: string[]
+  model: string
+  dressing_instruction: string
+  pose: string
+  image: string
+  owner: string
+}

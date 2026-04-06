@@ -1,4 +1,4 @@
-import { FolderOpen, Globe, PersonStanding, Shirt } from "lucide-react"
+import { FolderOpen, Globe, PersonStanding, Shirt, Sparkles } from "lucide-react"
 import { NavLink } from "react-router"
 
 import { ThemeToggle } from "./theme-toggle"
@@ -10,6 +10,7 @@ const navItems = [
   { icon: PersonStanding, label: "Models", to: "/models" },
   { icon: FolderOpen, label: "Collections", to: "/collections" },
   { icon: Globe, label: "Entdecken", to: "/browse" },
+  { icon: Sparkles, label: "Stilberater", to: "/stilberater" },
 ]
 
 export function AppHeader() {

@@ -10,6 +10,7 @@ import CollectionsPage from "@/pages/collections"
 import ItemDetailPage from "@/pages/item-detail"
 import ModelDetailPage from "@/pages/model-detail"
 import ModelsPage from "@/pages/models"
+import StilberaterPage from "@/pages/stilberater"
 import WardrobePage from "@/pages/wardrobe"
 
 export function App() {
@@ -28,6 +29,7 @@ export function App() {
             <Route path="/collections" element={<CollectionsPage />} />
             <Route path="/collections/:id" element={<CollectionDetailPage />} />
             <Route path="/browse" element={<BrowsePage />} />
+            <Route path="/stilberater" element={<StilberaterPage />} />
           </Route>
         </Route>
       </Routes>

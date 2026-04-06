@@ -1,0 +1,316 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+import type { UIMessage } from "ai"
+import { nanoid } from "nanoid"
+import { Sparkles } from "lucide-react"
+
+import {
+  Conversation,
+  ConversationContent,
+  ConversationEmptyState,
+  ConversationScrollButton,
+} from "@/components/ai-elements/conversation"
+import {
+  Message,
+  MessageContent,
+  MessageResponse,
+} from "@/components/ai-elements/message"
+import {
+  PromptInput,
+  type PromptInputMessage,
+} from "@/components/ai-elements/prompt-input"
+import { PromptInputTextarea } from "@/components/ai-elements/prompt-input"
+import { PromptInputSubmit } from "@/components/ai-elements/prompt-input"
+import { PromptInputBody } from "@/components/ai-elements/prompt-input"
+
+import { ThreadSidebar } from "@/components/stilberater/thread-sidebar"
+import { CollectionSelector } from "@/components/stilberater/collection-selector"
+import { OutfitMessage } from "@/components/stilberater/outfit-message"
+
+import { mastraClient } from "@/lib/mastra"
+import { buildCollectionContext } from "@/lib/api/collection-context"
+import { useAuth } from "@/hooks/use-auth"
+import { useThreadMessages, useCreateThread } from "@/hooks/use-threads"
+
+const AGENT_ID = "stilberater-agent"
+
+interface ToolResultData {
+  imageBase64?: string
+  imageMimeType?: string
+  dressingInstruction?: string
+  pose?: string
+  itemIds?: string[]
+  modelId?: string
+}
+
+export default function StilberaterPage() {
+  const { currentUser } = useAuth()
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
+  const [selectedCollectionIds, setSelectedCollectionIds] = useState<string[]>(
+    []
+  )
+  const [messages, setMessages] = useState<UIMessage[]>([])
+  const [isStreaming, setIsStreaming] = useState(false)
+  const [toolResults, setToolResults] = useState<
+    Record<string, ToolResultData>
+  >({})
+  const contextSentRef = useRef(false)
+  const createThread = useCreateThread()
+
+  const { data: threadMessages } = useThreadMessages(activeThreadId)
+
+  // Load thread messages when switching threads
+  useEffect(() => {
+    if (!activeThreadId) {
+      setMessages([])
+      contextSentRef.current = false
+      return
+    }
+    if (!threadMessages || !Array.isArray(threadMessages)) return
+
+    const uiMessages: UIMessage[] = threadMessages
+      .filter(
+        (msg: { role: string }) =>
+          msg.role === "user" || msg.role === "assistant"
+      )
+      .map((msg: { id: string; role: string; content: string }) => ({
+        id: msg.id || nanoid(),
+        role: msg.role as "user" | "assistant",
+        parts: [{ type: "text" as const, text: msg.content || "" }],
+      }))
+
+    setMessages(uiMessages)
+    if (uiMessages.length > 0) {
+      contextSentRef.current = true
+    }
+  }, [threadMessages, activeThreadId])
+
+  const handleSelectThread = useCallback((threadId: string) => {
+    setActiveThreadId(threadId || null)
+    contextSentRef.current = false
+  }, [])
+
+  const handleSubmit = useCallback(
+    async (message: PromptInputMessage) => {
+      if (!message.text.trim() || !currentUser) return
+
+      let threadId = activeThreadId
+
+      // Auto-create thread if none exists
+      if (!threadId) {
+        const result = await createThread.mutateAsync({
+          userId: currentUser.id,
+          title: message.text.slice(0, 50),
+        })
+        const thread = (result as { thread?: { id: string } }).thread ?? result
+        threadId = (thread as { id: string }).id
+        setActiveThreadId(threadId)
+      }
+
+      // Build context for first message
+      let fullText = message.text
+      if (!contextSentRef.current && selectedCollectionIds.length > 0) {
+        const { contextMessage } = await buildCollectionContext(
+          selectedCollectionIds
+        )
+        fullText = `[KONTEXT]\n${contextMessage}[/KONTEXT]\n\n${message.text}`
+        contextSentRef.current = true
+      }
+
+      // Add user message to UI
+      const userMessage: UIMessage = {
+        id: nanoid(),
+        role: "user",
+        parts: [{ type: "text", text: message.text }],
+      }
+      setMessages((prev) => [...prev, userMessage])
+
+      // Add assistant placeholder
+      const assistantId = nanoid()
+      const assistantMessage: UIMessage = {
+        id: assistantId,
+        role: "assistant",
+        parts: [],
+      }
+      setMessages((prev) => [...prev, assistantMessage])
+      setIsStreaming(true)
+
+      try {
+        const agent = mastraClient.getAgent(AGENT_ID)
+        const response = await agent.stream(
+          [{ role: "user" as const, content: fullText }],
+          {
+            memory: {
+              thread: threadId!,
+              resource: currentUser.id,
+            },
+          }
+        )
+
+        let currentText = ""
+        let currentToolCallId: string | null = null
+        let currentToolArgs: Record<string, unknown> = {}
+
+        await response.processDataStream({
+          onChunk: async (chunk) => {
+            if (chunk.type === "text-delta") {
+              currentText += chunk.payload.text
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        parts: [{ type: "text", text: currentText }],
+                      }
+                    : m
+                )
+              )
+            } else if (chunk.type === "tool-call") {
+              currentToolCallId = chunk.payload.toolCallId
+              currentToolArgs = chunk.payload.args as Record<string, unknown>
+            } else if (chunk.type === "tool-result") {
+              const result = chunk.payload.result as ToolResultData
+              if (result?.imageBase64 && currentToolCallId) {
+                const toolData: ToolResultData = {
+                  imageBase64: result.imageBase64,
+                  imageMimeType: result.imageMimeType,
+                  dressingInstruction:
+                    (currentToolArgs.dressingInstruction as string) || undefined,
+                  pose: (currentToolArgs.pose as string) || undefined,
+                  itemIds: (currentToolArgs.itemIds as string[]) || undefined,
+                  modelId: (currentToolArgs.modelId as string) || undefined,
+                }
+                setToolResults((prev) => ({
+                  ...prev,
+                  [assistantId]: toolData,
+                }))
+              }
+              currentToolCallId = null
+              currentToolArgs = {}
+            }
+          },
+        })
+      } catch (error) {
+        console.error("Stream error:", error)
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  parts: [
+                    {
+                      type: "text",
+                      text:
+                        currentText ||
+                        "Es ist ein Fehler aufgetreten. Bitte versuche es erneut.",
+                    },
+                  ],
+                }
+              : m
+          )
+        )
+      } finally {
+        setIsStreaming(false)
+      }
+    },
+    [activeThreadId, currentUser, selectedCollectionIds, createThread]
+  )
+
+  return (
+    <div className="flex h-[calc(100vh-4rem)] overflow-hidden">
+      <ThreadSidebar
+        activeThreadId={activeThreadId}
+        onSelectThread={handleSelectThread}
+      />
+
+      <div className="flex flex-1 flex-col">
+        {/* Collection Selector */}
+        <div className="border-b px-4 py-3">
+          <CollectionSelector
+            selectedIds={selectedCollectionIds}
+            onSelectionChange={setSelectedCollectionIds}
+          />
+        </div>
+
+        {/* Chat Area */}
+        <Conversation className="flex-1">
+          <ConversationContent>
+            {messages.length === 0 ? (
+              <ConversationEmptyState
+                title="Stilberater"
+                description="Wähle eine oder mehrere Collections aus und frage mich nach Outfit-Vorschlägen!"
+                icon={<Sparkles className="size-8" />}
+              />
+            ) : (
+              messages.map((message) => (
+                <Message key={message.id} from={message.role}>
+                  <MessageContent>
+                    {message.role === "user" ? (
+                      <p>
+                        {message.parts
+                          .filter((p) => p.type === "text")
+                          .map((p) => (p as { text: string }).text)
+                          .join("")}
+                      </p>
+                    ) : (
+                      <>
+                        <MessageResponse>
+                          {message.parts
+                            .filter((p) => p.type === "text")
+                            .map((p) => (p as { text: string }).text)
+                            .join("")}
+                        </MessageResponse>
+                        {toolResults[message.id] && (
+                          <OutfitMessage
+                            imageBase64={toolResults[message.id].imageBase64!}
+                            imageMimeType={
+                              toolResults[message.id].imageMimeType!
+                            }
+                            dressingInstruction={
+                              toolResults[message.id].dressingInstruction
+                            }
+                            pose={toolResults[message.id].pose}
+                            itemIds={toolResults[message.id].itemIds}
+                            modelId={toolResults[message.id].modelId}
+                          />
+                        )}
+                      </>
+                    )}
+                  </MessageContent>
+                </Message>
+              ))
+            )}
+            {isStreaming && messages.length > 0 && (
+              <div className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+                <div className="size-2 animate-pulse rounded-full bg-current" />
+                Denkt nach...
+              </div>
+            )}
+          </ConversationContent>
+          <ConversationScrollButton />
+        </Conversation>
+
+        {/* Prompt Input */}
+        <div className="border-t p-4">
+          <PromptInput
+            onSubmit={handleSubmit}
+            className="mx-auto max-w-3xl"
+          >
+            <PromptInputBody>
+              <PromptInputTextarea
+                placeholder={
+                  selectedCollectionIds.length === 0
+                    ? "Wähle zuerst eine Collection aus..."
+                    : "Frag mich nach einem Outfit..."
+                }
+                disabled={isStreaming}
+              />
+              <PromptInputSubmit
+                disabled={isStreaming || selectedCollectionIds.length === 0}
+              />
+            </PromptInputBody>
+          </PromptInput>
+        </div>
+      </div>
+    </div>
+  )
+}
