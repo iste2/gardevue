@@ -174,6 +174,12 @@ COLL2_RESP="$(api_check "create collection 2" POST "/api/collections/collections
 COLL2_ID="$(json_val "id" "$COLL2_RESP")"
 info "  Collection created: $COLL2_ID"
 
+info "Creating collection: Alle Kleidungsstücke ..."
+COLL3_RESP="$(api_check "create collection 3" POST "/api/collections/collections/records" "$USER_TOKEN" \
+  "{\"name\":\"Alle Kleidungsstücke\",\"owner\":\"$USER_ID\"}")"
+COLL3_ID="$(json_val "id" "$COLL3_RESP")"
+info "  Collection created: $COLL3_ID"
+
 # ─── 6. Collection Items ────────────────────────────────────────────────────
 
 # Herren Business: Sakko, Anzughose, Businesshemd, Oxford-Schuhe, Krawatte, Aktentasche
@@ -208,6 +214,13 @@ for item_desc in "${CASUAL_ITEMS[@]}"; do
     "{\"collection_ref\":\"$COLL2_ID\",\"item\":\"${ITEM_IDS[$item_desc]}\"}" > /dev/null
 done
 
+# Alle Kleidungsstücke: every item
+for item_desc in "${!ITEM_IDS[@]}"; do
+  info "Adding '$item_desc' to Alle Kleidungsstücke ..."
+  api_check "all item" POST "/api/collections/collection_items/records" "$USER_TOKEN" \
+    "{\"collection_ref\":\"$COLL3_ID\",\"item\":\"${ITEM_IDS[$item_desc]}\"}" > /dev/null
+done
+
 # ─── 7. Collection Models ───────────────────────────────────────────────────
 
 # Herren Business: Erik, Max, Jonas
@@ -224,6 +237,7 @@ for model_name in Erik Max Jonas; do
     "{\"collection_ref\":\"$COLL2_ID\",\"model\":\"${MODEL_IDS[$model_name]}\"}" > /dev/null
 done
 
+
 # ─── Summary ──────────────────────────────────────────────────────────────────
 
 echo ""
@@ -237,5 +251,6 @@ echo "Items:  $ITEM_COUNT public items created (one per fixture image)"
 echo "Models: $MODEL_COUNT public models created (one per person fixture)"
 echo ""
 echo "Collections:"
-echo "  Herren Business: $COLL1_ID (6 Items + 3 Models)"
-echo "  Casual Herren:   $COLL2_ID (6 Items + 3 Models)"
+echo "  Herren Business:       $COLL1_ID (6 Items + 3 Models)"
+echo "  Casual Herren:         $COLL2_ID (6 Items + 3 Models)"
+echo "  Alle Kleidungsstücke:  $COLL3_ID ($ITEM_COUNT Items, keine Models)"
