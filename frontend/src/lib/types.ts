@@ -40,4 +40,14 @@ export interface Outfit extends RecordModel {
   pose: string
   image: string
   owner: string
+  generation: string
+  saved: boolean
+  public: boolean
+}
+
+export interface OutfitGeneration extends RecordModel {
+  prompt: string
+  collection_refs: string[]
+  outfit_count: number
+  owner: string
 }
