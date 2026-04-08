@@ -71,6 +71,11 @@ const workflowOutputSchema = z.object({
   qualityWarnings: z.array(z.string()).optional(),
 })
 
+const iterativeOutputSchema = workflowOutputSchema.extend({
+  pbToken: z.string(),
+  modelDescription: z.string(),
+})
+
 // ── Helpers ──────────────────────────────────────────────────────────
 
 function cleanId(id: string): string {
@@ -275,7 +280,7 @@ const generateIterativelyStep = createStep({
   inputSchema: workflowInputSchema.extend({
     dressingSteps: z.array(dressingStepSchema),
   }),
-  outputSchema: workflowOutputSchema,
+  outputSchema: iterativeOutputSchema,
   execute: async ({ inputData, mastra }) => {
     const pbToken = inputData.pbToken
     const qaAgent = mastra.getAgent("outfitQaAgent")
@@ -429,6 +434,8 @@ const generateIterativelyStep = createStep({
       pose: inputData.pose,
       qualityScore: finalQa.score,
       qualityWarnings: allWarnings.length > 0 ? allWarnings : undefined,
+      pbToken: inputData.pbToken,
+      modelDescription: inputData.modelDescription,
     }
   },
 })
@@ -484,6 +491,75 @@ function buildGenerationContent(params: {
   return content
 }
 
+// ── Step 3: Face correction ─────────────────────────────────────────
+
+const correctFaceStep = createStep({
+  id: "correct-face",
+  description: "Regenerates the image to ensure the face matches the original model photo",
+  inputSchema: iterativeOutputSchema,
+  outputSchema: workflowOutputSchema,
+  execute: async ({ inputData }) => {
+    const modelImageUrl = await resolveModelImageUrl(inputData.modelId, inputData.pbToken)
+    const modelImage = await fetchImageAsBase64(modelImageUrl)
+
+    const outfitImage: ImageData = {
+      base64: inputData.imageBase64,
+      mimeType: inputData.imageMimeType,
+    }
+
+    const content: ContentPart[] = [
+      { type: "image", image: modelImage.base64, mimeType: modelImage.mimeType },
+      {
+        type: "text",
+        text: `REFERENZ-Foto des Models: ${inputData.modelDescription}. So MUSS das Gesicht aussehen — exakte Identität, natürliche Proportionen, keine Verzerrungen.`,
+      },
+      { type: "image", image: outfitImage.base64, mimeType: outfitImage.mimeType },
+      {
+        type: "text",
+        text: `Outfit-Bild: Dieses Bild zeigt das fertige Outfit. Übernimm Kleidung, Pose, Körperhaltung und Hintergrund EXAKT so wie sie sind.
+
+Deine Aufgabe: Generiere dieses Bild NEU, aber stelle dabei sicher, dass das Gesicht EXAKT dem Referenzfoto entspricht.
+- Das Gesicht muss natürlich und unverzerrt aussehen
+- Gesichtszüge, Hautton, Haarfarbe und Frisur müssen dem Referenzfoto entsprechen
+- Kleidung, Pose, Körper und Hintergrund dürfen sich NICHT verändern
+- Professionelle Studiobeleuchtung beibehalten
+
+Generiere ein fotorealistisches Ganzkörperfoto.`,
+      },
+    ]
+
+    const response = await outfitImageAgent.generate([{ role: "user", content }])
+    const generatedFile = response.files?.[0]
+
+    if (!generatedFile) {
+      console.warn(`[generate-outfit] Face correction: No image generated, keeping original. Response: ${response.text?.slice(0, 200)}`)
+      return {
+        imageBase64: inputData.imageBase64,
+        imageMimeType: inputData.imageMimeType,
+        itemIds: inputData.itemIds,
+        modelId: inputData.modelId,
+        dressingInstruction: inputData.dressingInstruction,
+        pose: inputData.pose,
+        qualityScore: inputData.qualityScore,
+        qualityWarnings: inputData.qualityWarnings,
+      }
+    }
+
+    console.log(`[generate-outfit] Face correction: Image regenerated successfully`)
+
+    return {
+      imageBase64: extractBase64(generatedFile),
+      imageMimeType: generatedFile.payload.mimeType,
+      itemIds: inputData.itemIds,
+      modelId: inputData.modelId,
+      dressingInstruction: inputData.dressingInstruction,
+      pose: inputData.pose,
+      qualityScore: inputData.qualityScore,
+      qualityWarnings: inputData.qualityWarnings,
+    }
+  },
+})
+
 // ── Workflow ─────────────────────────────────────────────────────────
 
 export const generateOutfitWorkflow = createWorkflow({
@@ -493,4 +569,5 @@ export const generateOutfitWorkflow = createWorkflow({
 })
   .then(planDressingStepsStep)
   .then(generateIterativelyStep)
+  .then(correctFaceStep)
   .commit()
