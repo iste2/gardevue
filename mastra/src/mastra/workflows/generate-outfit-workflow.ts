@@ -31,6 +31,7 @@ const qaIssueSchema = z.object({
     "missing-item",
     "unwanted-item",
     "face-deformation",
+    "wrong-color-texture",
     "unnatural-fit",
     "wrong-placement",
     "pose-mismatch",
@@ -272,23 +273,45 @@ function buildSequentialFallback(descriptions: string[]) {
   return steps
 }
 
-// ── Step 2: Iterative image generation with QA ───────────────────────
+// ── Workflow State ──────────────────────────────────────────────────
 
-const generateIterativelyStep = createStep({
-  id: "generate-iteratively",
-  description: "Generates the outfit image step by step with QA checks and repair loops",
-  inputSchema: workflowInputSchema.extend({
-    dressingSteps: z.array(dressingStepSchema),
-  }),
-  outputSchema: iterativeOutputSchema,
-  execute: async ({ inputData, mastra }) => {
-    const pbToken = inputData.pbToken
-    const qaAgent = mastra.getAgent("outfitQaAgent")
+const workflowStateSchema = z.object({
+  modelImageBase64: z.string(),
+  modelImageMimeType: z.string(),
+  itemImages: z.array(z.object({ base64: z.string(), mimeType: z.string() })),
+  dressingSteps: z.array(dressingStepSchema),
+  itemDescriptions: z.array(z.string()),
+  pose: z.string(),
+  modelDescription: z.string(),
+  stepIndex: z.number(),
+  attemptCount: z.number(),
+  totalDressingSteps: z.number(),
+  currentImageBase64: z.string(),
+  currentImageMimeType: z.string(),
+  dressedItemIndices: z.array(z.number()),
+  warnings: z.array(z.string()),
+  repairAddendum: z.string(),
+  bestResultBase64: z.string(),
+  bestResultMimeType: z.string(),
+  bestResultScore: z.number(),
+})
 
-    // Resolve and fetch all images upfront
-    const modelImageUrl = await resolveModelImageUrl(inputData.modelId, pbToken)
+const planOutputSchema = workflowInputSchema.extend({
+  dressingSteps: z.array(dressingStepSchema),
+})
+
+// ── Step 2: Resolve images & init state ─────────────────────────────
+
+const resolveImagesStep = createStep({
+  id: "resolve-images",
+  description: "Fetches all images from PocketBase and initializes workflow state",
+  inputSchema: planOutputSchema,
+  outputSchema: planOutputSchema,
+  stateSchema: workflowStateSchema,
+  execute: async ({ inputData, setState }) => {
+    const modelImageUrl = await resolveModelImageUrl(inputData.modelId, inputData.pbToken)
     const itemImageUrls = await Promise.all(
-      inputData.itemIds.map((id) => resolveItemImageUrl(id, pbToken))
+      inputData.itemIds.map((id) => resolveItemImageUrl(id, inputData.pbToken))
     )
 
     const modelImage = await fetchImageAsBase64(modelImageUrl)
@@ -296,146 +319,205 @@ const generateIterativelyStep = createStep({
       itemImageUrls.map((url) => fetchImageAsBase64(url))
     )
 
-    const poseDescription = POSE_PRESETS[inputData.pose] || inputData.pose
-    const allWarnings: string[] = []
+    await setState({
+      modelImageBase64: modelImage.base64,
+      modelImageMimeType: modelImage.mimeType,
+      itemImages,
+      dressingSteps: inputData.dressingSteps,
+      itemDescriptions: inputData.itemDescriptions,
+      pose: inputData.pose,
+      modelDescription: inputData.modelDescription,
+      stepIndex: 0,
+      attemptCount: 0,
+      totalDressingSteps: inputData.dressingSteps.length,
+      currentImageBase64: modelImage.base64,
+      currentImageMimeType: modelImage.mimeType,
+      dressedItemIndices: [],
+      warnings: [],
+      repairAddendum: "",
+      bestResultBase64: "",
+      bestResultMimeType: "",
+      bestResultScore: 0,
+    })
 
-    let currentImage = modelImage
+    return inputData
+  },
+})
 
-    // Track which items should be visible at each point
-    const dressedItemIndices: number[] = []
+// ── Step 3: Single generate + QA iteration (used in dountil) ────────
 
-    for (let stepIdx = 0; stepIdx < inputData.dressingSteps.length; stepIdx++) {
-      const step = inputData.dressingSteps[stepIdx]
-      const stepItemImages = step.itemIndices.map((i) => ({
-        image: itemImages[i],
-        description: inputData.itemDescriptions[i],
-      }))
+const loopStepSchema = z.object({ done: z.boolean() })
 
-      let repairAddendum = ""
-      let bestResult: { image: ImageData; score: number } | null = null
+const generateQaStep = createStep({
+  id: "generate-qa",
+  description: "Generates one outfit image and runs QA; advances dressing step or retries",
+  inputSchema: loopStepSchema,
+  outputSchema: loopStepSchema,
+  stateSchema: workflowStateSchema,
+  execute: async ({ mastra, state, setState }) => {
+    const { dressingSteps, itemDescriptions, pose, modelDescription } = state
+    const qaAgent = mastra.getAgent("outfitQaAgent")
 
-      for (let attempt = 0; attempt <= MAX_REPAIR_ATTEMPTS; attempt++) {
-        // Build generation prompt
-        const content = buildGenerationContent({
-          modelImage,
-          currentImage,
-          stepItemImages,
-          step,
-          stepIdx,
-          poseDescription,
-          modelDescription: inputData.modelDescription,
-          repairAddendum,
-        })
+    const step = dressingSteps[state.stepIndex]
+    const modelImage: ImageData = { base64: state.modelImageBase64, mimeType: state.modelImageMimeType }
+    const currentImage: ImageData = { base64: state.currentImageBase64, mimeType: state.currentImageMimeType }
+    const poseDescription = POSE_PRESETS[pose] || pose
 
-        // Generate image
-        const response = await outfitImageAgent.generate([{ role: "user", content }])
-        const generatedFile = response.files?.[0]
-
-        if (!generatedFile) {
-          console.warn(
-            `[generate-outfit] Schritt ${stepIdx + 1}, Versuch ${attempt + 1}: Kein Bild generiert. Antwort: ${response.text?.slice(0, 200)}`
-          )
-          continue
-        }
-
-        const generated: ImageData = {
-          base64: extractBase64(generatedFile),
-          mimeType: generatedFile.payload.mimeType,
-        }
-
-        // QA check — include all items dressed so far + current step's items
-        const allVisibleItems = [...dressedItemIndices, ...step.itemIndices].map((i) => ({
-          image: itemImages[i],
-          description: inputData.itemDescriptions[i],
-        }))
-
-        const qaResult = await runQualityCheck(
-          qaAgent,
-          modelImage,
-          generated,
-          allVisibleItems,
-          step.instruction,
-        )
-
-        console.log(
-          `[generate-outfit] Schritt ${stepIdx + 1}, Versuch ${attempt + 1}: Score ${qaResult.score}/10, pass=${qaResult.pass}, Issues: ${qaResult.issues.length}`
-        )
-
-        // Track best result
-        if (!bestResult || qaResult.score > bestResult.score) {
-          bestResult = { image: generated, score: qaResult.score }
-        }
-
-        if (qaResult.pass) {
-          currentImage = generated
-          break
-        }
-
-        // Log issues
-        for (const issue of qaResult.issues) {
-          console.warn(
-            `[generate-outfit]   [${issue.severity}] ${issue.category}: ${issue.description}`
-          )
-        }
-
-        if (attempt < MAX_REPAIR_ATTEMPTS) {
-          repairAddendum = buildRepairAddendum(qaResult.issues)
-        } else {
-          // Max attempts reached — use best result
-          const criticalIssues = qaResult.issues.filter((i) => i.severity === "critical")
-          if (criticalIssues.length > 0) {
-            allWarnings.push(
-              `Schritt ${stepIdx + 1}: ${criticalIssues.map((i) => i.description).join("; ")}`
-            )
-          }
-          currentImage = bestResult!.image
-        }
-      }
-
-      if (!bestResult) {
-        throw new Error(`Kein Bild in Schritt ${stepIdx + 1} generiert nach ${MAX_REPAIR_ATTEMPTS + 1} Versuchen`)
-      }
-
-      dressedItemIndices.push(...step.itemIndices)
-    }
-
-    // ── Final QA with ALL items ──────────────────────────────────────
-    const allItems = inputData.itemDescriptions.map((desc, i) => ({
-      image: itemImages[i],
-      description: desc,
+    const stepItemImages = step.itemIndices.map((i) => ({
+      image: state.itemImages[i],
+      description: itemDescriptions[i],
     }))
 
-    const finalQa = await runQualityCheck(
-      qaAgent,
+    // Build prompt and generate
+    const content = buildGenerationContent({
       modelImage,
       currentImage,
-      allItems,
-      inputData.dressingInstruction,
-    )
+      stepItemImages,
+      step,
+      stepIdx: state.stepIndex,
+      poseDescription,
+      modelDescription,
+      repairAddendum: state.repairAddendum,
+    })
 
-    console.log(
-      `[generate-outfit] Final QA: Score ${finalQa.score}/10, pass=${finalQa.pass}, Issues: ${finalQa.issues.length}`
-    )
+    const response = await outfitImageAgent.generate([{ role: "user", content }])
+    const generatedFile = response.files?.[0]
 
-    if (!finalQa.pass) {
-      for (const issue of finalQa.issues) {
-        if (issue.severity === "critical") {
-          allWarnings.push(`Final: ${issue.description}`)
+    // ── No image generated ──────────────────────────────────────────
+    if (!generatedFile) {
+      console.warn(
+        `[generate-outfit] Schritt ${state.stepIndex + 1}, Versuch ${state.attemptCount + 1}: Kein Bild generiert. Antwort: ${response.text?.slice(0, 200)}`
+      )
+
+      if (state.attemptCount + 1 > MAX_REPAIR_ATTEMPTS) {
+        if (!state.bestResultBase64) {
+          throw new Error(`Kein Bild in Schritt ${state.stepIndex + 1} generiert nach ${MAX_REPAIR_ATTEMPTS + 1} Versuchen`)
         }
+        // Advance with best result
+        const nextIndex = state.stepIndex + 1
+        await setState({
+          ...state,
+          currentImageBase64: state.bestResultBase64,
+          currentImageMimeType: state.bestResultMimeType,
+          dressedItemIndices: [...state.dressedItemIndices, ...step.itemIndices],
+          stepIndex: nextIndex,
+          attemptCount: 0,
+          repairAddendum: "",
+          bestResultBase64: "",
+          bestResultMimeType: "",
+          bestResultScore: 0,
+        })
+        return { done: nextIndex >= dressingSteps.length }
       }
+
+      await setState({ ...state, attemptCount: state.attemptCount + 1 })
+      return { done: false }
     }
 
+    // ── QA check ────────────────────────────────────────────────────
+    const generated: ImageData = {
+      base64: extractBase64(generatedFile),
+      mimeType: generatedFile.payload.mimeType,
+    }
+
+    const stepItems = step.itemIndices.map((i) => ({
+      image: state.itemImages[i],
+      description: itemDescriptions[i],
+    }))
+
+    const qaResult = await runQualityCheck(qaAgent, modelImage, generated, stepItems, step.instruction)
+
+    console.log(
+      `[generate-outfit] Schritt ${state.stepIndex + 1}, Versuch ${state.attemptCount + 1}: Score ${qaResult.score}/10, pass=${qaResult.pass}, Issues: ${qaResult.issues.length}`
+    )
+
+    // Track best result
+    const newBest = (!state.bestResultBase64 || qaResult.score > state.bestResultScore)
+      ? { bestResultBase64: generated.base64, bestResultMimeType: generated.mimeType, bestResultScore: qaResult.score }
+      : { bestResultBase64: state.bestResultBase64, bestResultMimeType: state.bestResultMimeType, bestResultScore: state.bestResultScore }
+
+    // ── QA passed ───────────────────────────────────────────────────
+    if (qaResult.pass) {
+      const nextIndex = state.stepIndex + 1
+      await setState({
+        ...state,
+        ...newBest,
+        currentImageBase64: generated.base64,
+        currentImageMimeType: generated.mimeType,
+        dressedItemIndices: [...state.dressedItemIndices, ...step.itemIndices],
+        stepIndex: nextIndex,
+        attemptCount: 0,
+        repairAddendum: "",
+        bestResultBase64: "",
+        bestResultMimeType: "",
+        bestResultScore: 0,
+      })
+      return { done: nextIndex >= dressingSteps.length }
+    }
+
+    // ── QA failed — log issues ──────────────────────────────────────
+    for (const issue of qaResult.issues) {
+      console.warn(`[generate-outfit]   [${issue.severity}] ${issue.category}: ${issue.description}`)
+    }
+
+    // ── Max attempts reached ────────────────────────────────────────
+    if (state.attemptCount + 1 > MAX_REPAIR_ATTEMPTS) {
+      const criticalIssues = qaResult.issues.filter((i) => i.severity === "critical")
+      const newWarnings = criticalIssues.length > 0
+        ? [...state.warnings, `Schritt ${state.stepIndex + 1}: ${criticalIssues.map((i) => i.description).join("; ")}`]
+        : state.warnings
+
+      const nextIndex = state.stepIndex + 1
+      await setState({
+        ...state,
+        ...newBest,
+        warnings: newWarnings,
+        currentImageBase64: newBest.bestResultBase64,
+        currentImageMimeType: newBest.bestResultMimeType,
+        dressedItemIndices: [...state.dressedItemIndices, ...step.itemIndices],
+        stepIndex: nextIndex,
+        attemptCount: 0,
+        repairAddendum: "",
+        bestResultBase64: "",
+        bestResultMimeType: "",
+        bestResultScore: 0,
+      })
+      return { done: nextIndex >= dressingSteps.length }
+    }
+
+    // ── Retry with repair hints ─────────────────────────────────────
+    await setState({
+      ...state,
+      ...newBest,
+      attemptCount: state.attemptCount + 1,
+      repairAddendum: buildRepairAddendum(qaResult.issues),
+    })
+    return { done: false }
+  },
+})
+
+// ── Step 4: Collect results from state ───────────────────────────────
+
+const collectResultsStep = createStep({
+  id: "collect-results",
+  description: "Collects the final image and metadata from workflow state",
+  inputSchema: loopStepSchema,
+  outputSchema: iterativeOutputSchema,
+  stateSchema: workflowStateSchema,
+  execute: async ({ state, getInitData }) => {
+    const initData = getInitData<z.infer<typeof workflowInputSchema>>()
+
     return {
-      imageBase64: currentImage.base64,
-      imageMimeType: currentImage.mimeType,
-      itemIds: inputData.itemIds.map(cleanId),
-      modelId: cleanId(inputData.modelId),
-      dressingInstruction: inputData.dressingInstruction,
-      pose: inputData.pose,
-      qualityScore: finalQa.score,
-      qualityWarnings: allWarnings.length > 0 ? allWarnings : undefined,
-      pbToken: inputData.pbToken,
-      modelDescription: inputData.modelDescription,
+      imageBase64: state.currentImageBase64,
+      imageMimeType: state.currentImageMimeType,
+      itemIds: initData.itemIds.map(cleanId),
+      modelId: cleanId(initData.modelId),
+      dressingInstruction: initData.dressingInstruction,
+      pose: initData.pose,
+      qualityScore: state.bestResultScore || undefined,
+      qualityWarnings: state.warnings.length > 0 ? state.warnings : undefined,
+      pbToken: initData.pbToken,
+      modelDescription: initData.modelDescription,
     }
   },
 })
@@ -491,16 +573,16 @@ function buildGenerationContent(params: {
   return content
 }
 
-// ── Step 3: Face correction ─────────────────────────────────────────
+// ── Step 5: Face correction ─────────────────────────────────────────
 
 const correctFaceStep = createStep({
   id: "correct-face",
   description: "Regenerates the image to ensure the face matches the original model photo",
   inputSchema: iterativeOutputSchema,
   outputSchema: workflowOutputSchema,
-  execute: async ({ inputData }) => {
-    const modelImageUrl = await resolveModelImageUrl(inputData.modelId, inputData.pbToken)
-    const modelImage = await fetchImageAsBase64(modelImageUrl)
+  stateSchema: workflowStateSchema.pick({ modelImageBase64: true, modelImageMimeType: true }),
+  execute: async ({ inputData, state }) => {
+    const modelImage: ImageData = { base64: state.modelImageBase64, mimeType: state.modelImageMimeType }
 
     const outfitImage: ImageData = {
       base64: inputData.imageBase64,
@@ -568,6 +650,9 @@ export const generateOutfitWorkflow = createWorkflow({
   outputSchema: workflowOutputSchema,
 })
   .then(planDressingStepsStep)
-  .then(generateIterativelyStep)
+  .then(resolveImagesStep)
+  .map(async () => ({ done: false }))
+  .dountil(generateQaStep, async ({ inputData }) => inputData.done === true)
+  .then(collectResultsStep)
   .then(correctFaceStep)
   .commit()

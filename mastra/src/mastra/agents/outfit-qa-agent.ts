@@ -29,24 +29,31 @@ Vergleiche das Gesicht im generierten Bild mit dem Original-Foto. Achte auf:
 - Unrealistische Hautfarbe oder -textur
 Gesichtsverzerrungen sind IMMER kritisch.
 
-**4. Kleidungssitz (unnatural-fit)**
+**4. Farbe & Textur (wrong-color-texture)**
+Vergleiche Farbe und Textur jedes Kleidungsstücks mit dem Originalfoto:
+- Stimmt die Farbe exakt überein? (z.B. Navy vs. Schwarz, Beige vs. Weiß)
+- Stimmt das Material/die Textur? (z.B. Denim vs. Baumwolle, glatt vs. strukturiert)
+- Sind Muster korrekt übernommen? (z.B. Streifen, Karos, Prints)
+Falsche Farben oder Texturen sind IMMER kritisch.
+
+**5. Kleidungssitz (unnatural-fit)**
 Sitzt die Kleidung natürlich? Achte auf:
 - Unnatürlicher Fall des Stoffs (z.B. schwebende Hosenbeine)
 - Falsche Proportionen (zu groß/klein für den Körper)
 - Unrealistische Falten oder Knicke
 Leichte Unstimmigkeiten sind minor, grobe Fehler kritisch.
 
-**5. Platzierung (wrong-placement)**
+**6. Platzierung (wrong-placement)**
 Sind Items an der richtigen Stelle? Z.B.:
 - Uhr am richtigen Handgelenk
 - Gürtel in den Gürtelschlaufen
 - Kragen korrekt (offen/geschlossen wie angegeben)
 Falsche Platzierung ist kritisch wenn sie auffällig ist.
 
-**6. Pose (pose-mismatch)**
+**7. Pose (pose-mismatch)**
 Stimmt die Pose mit der Anweisung überein? Minor wenn leicht abweichend.
 
-**7. Sonstiges (other)**
+**8. Sonstiges (other)**
 Weitere Auffälligkeiten: Hintergrund, Beleuchtung, Artefakte.
 
 Bewertung:
@@ -61,5 +68,5 @@ pass = true wenn score >= 7 UND keine kritischen Issues vorhanden sind.
 Für jedes Issue: Gib einen konkreten repairHint, der dem Bildgenerator sagt, was er anders machen soll.`,
     },
   ],
-  model: "google/gemini-2.5-flash",
+  model: "google/gemini-2.5-pro",
 })
