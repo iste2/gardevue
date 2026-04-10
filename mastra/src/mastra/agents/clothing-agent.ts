@@ -20,5 +20,5 @@ Beispiele für gute Beschreibungen:
 Halte Beschreibungen kurz (max. 10 Wörter), präzise und auf Deutsch.`,
     },
   ],
-  model: "google/gemini-2.5-flash-image",
+  model: "google/gemini-3.1-flash-image-preview",
 })

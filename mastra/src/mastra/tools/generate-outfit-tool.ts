@@ -39,8 +39,6 @@ export const generateOutfitTool = createTool({
     modelId: z.string(),
     dressingInstruction: z.string(),
     pose: z.string(),
-    qualityScore: z.number().optional(),
-    qualityWarnings: z.array(z.string()).optional(),
   }),
   execute: async (inputData, context) => {
     const pbToken = context?.requestContext?.get("pb-token") as string
@@ -63,15 +61,12 @@ export const generateOutfitTool = createTool({
     return result.result
   },
   toModelOutput: (output) => {
-    // Only return text to the agent — NOT the image.
-    // The base64 image is large and would overflow the agent's context.
-    // The frontend receives the full tool output (including imageBase64) via streaming.
     return {
       type: "content",
       value: [
         {
           type: "text",
-          text: `Outfit-Bild wurde erfolgreich generiert. Items: ${output.itemIds.join(", ")}. Pose: ${output.pose}. Qualität: ${output.qualityScore ?? "?"}/10.${output.qualityWarnings?.length ? ` Warnungen: ${output.qualityWarnings.join("; ")}` : ""}`,
+          text: `Outfit-Bild wurde erfolgreich generiert. Items: ${output.itemIds.join(", ")}. Pose: ${output.pose}.`,
         },
       ],
     }

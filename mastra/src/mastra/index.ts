@@ -18,7 +18,6 @@ import { clothingAgent } from "./agents/clothing-agent"
 import { modelAgent } from "./agents/model-agent"
 import { stilberaterAgent } from "./agents/stilberater-agent"
 import { dressingPlannerAgent } from "./agents/dressing-planner-agent"
-import { outfitQaAgent } from "./agents/outfit-qa-agent"
 import {
   toolCallAppropriatenessScorer,
   completenessScorer,
@@ -31,7 +30,7 @@ export const mastra = new Mastra({
     port: Number(process.env.PORT) || 4111,
   },
   workflows: { weatherWorkflow, enhanceItemWorkflow, generateModelWorkflow, generateOutfitWorkflow },
-  agents: { weatherAgent, clothingAgent, modelAgent, stilberaterAgent, dressingPlannerAgent, outfitQaAgent },
+  agents: { weatherAgent, clothingAgent, modelAgent, stilberaterAgent, dressingPlannerAgent },
   scorers: {
     toolCallAppropriatenessScorer,
     completenessScorer,

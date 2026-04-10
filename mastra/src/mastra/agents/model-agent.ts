@@ -21,5 +21,5 @@ Anforderungen an das generierte Bild:
 - Geeignet als Vorlage für virtuelles Anprobieren von Kleidung`,
     },
   ],
-  model: "google/gemini-2.5-flash-image",
+  model: "google/gemini-3.1-flash-image-preview",
 })
