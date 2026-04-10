@@ -160,6 +160,13 @@ MODEL_IDS["Jonas"]="$(json_val "id" "$RESP")"
 info "  Model created: ${MODEL_IDS[Jonas]}"
 MODEL_COUNT=$((MODEL_COUNT + 1))
 
+info "Creating model: Lukas (mann-schlank) ..."
+RESP="$(upload_model "$USER_TOKEN" "Lukas" "$USER_ID" "male" "ectomorph" "178" "true" \
+  "$PERSONS_DIR/mann-schlank.jpg" "$FULLBODY_DIR/mann-schlank-fullbody.jpeg")"
+MODEL_IDS["Lukas"]="$(json_val "id" "$RESP")"
+info "  Model created: ${MODEL_IDS[Lukas]}"
+MODEL_COUNT=$((MODEL_COUNT + 1))
+
 # ─── 5. Collections ──────────────────────────────────────────────────────────
 
 info "Creating collection: Herren Business ..."
@@ -237,6 +244,11 @@ for model_name in Erik Max Jonas; do
     "{\"collection_ref\":\"$COLL2_ID\",\"model\":\"${MODEL_IDS[$model_name]}\"}" > /dev/null
 done
 
+# Alle Kleidungsstücke: Lukas
+info "Adding model 'Lukas' to Alle Kleidungsstücke ..."
+api_check "all model" POST "/api/collections/collection_models/records" "$USER_TOKEN" \
+  "{\"collection_ref\":\"$COLL3_ID\",\"model\":\"${MODEL_IDS[Lukas]}\"}" > /dev/null
+
 
 # ─── Summary ──────────────────────────────────────────────────────────────────
 
@@ -253,4 +265,4 @@ echo ""
 echo "Collections:"
 echo "  Herren Business:       $COLL1_ID (6 Items + 3 Models)"
 echo "  Casual Herren:         $COLL2_ID (6 Items + 3 Models)"
-echo "  Alle Kleidungsstücke:  $COLL3_ID ($ITEM_COUNT Items, keine Models)"
+echo "  Alle Kleidungsstücke:  $COLL3_ID ($ITEM_COUNT Items, 1 Model)"
