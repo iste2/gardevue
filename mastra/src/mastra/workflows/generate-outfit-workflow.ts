@@ -384,6 +384,7 @@ REGELN:
 ■ GESICHT — IDENTITÄT BEWAHREN
 Die Person im Ergebnis MUSS eindeutig als dieselbe Person aus den Referenzfotos erkennbar sein.
 Gesichtszüge, Hautton, Haarfarbe und Frisur vom Referenzfoto übernehmen.
+WICHTIG: Blickrichtung, Gesichtsausdruck, Kopfhaltung und Kopfausrichtung MÜSSEN vom OUTFIT-Bild übernommen werden — NICHT vom Referenzfoto.
 Das Gesicht MUSS natürlich zur Studiobeleuchtung, zum Kamerawinkel und zur Pose im Outfit-Bild passen.
 Schatten, Lichtreflexe und Hauttöne an die Lichtsituation im Outfit-Bild anpassen — KEIN aufgeklebtes Gesicht.
 Natürlicher Übergang zwischen Gesicht und Hals/Körper.
@@ -430,10 +431,10 @@ const faceSwapStep = createStep({
       { type: "image", image: inputData.imageBase64, mimeType: inputData.imageMimeType },
       { type: "text", text: "OUTFIT-Bild: Dieses Bild enthält das fertige Outfit. Behalte Kleidung, Pose, Körper und Hintergrund EXAKT bei. Ersetze NUR das Gesicht." },
       { type: "image", image: faceReference.base64, mimeType: faceReference.mimeType },
-      { type: "text", text: "GESICHTS-Referenzfoto: So MUSS das Gesicht im Ergebnis aussehen. Übernimm Gesichtszüge, Hautton, Haarfarbe und Frisur exakt von diesem Porträt." },
+      { type: "text", text: "GESICHTS-Referenzfoto: Übernimm die IDENTITÄT dieser Person — Gesichtszüge, Hautton, Haarfarbe und Frisur. NICHT jedoch Blickrichtung, Gesichtsausdruck oder Kopfhaltung — diese MÜSSEN vom Outfit-Bild übernommen werden." },
       { type: "image", image: modelImage.base64, mimeType: modelImage.mimeType },
       { type: "text", text: "GANZKÖRPER-Referenzfoto: Zeigt Körperbau und Proportionen der Person. Nutze es als zusätzliche Referenz für die Gesamterscheinung." },
-      { type: "text", text: "Ersetze das Gesicht im Outfit-Bild durch das Gesicht aus dem Gesichts-Referenzfoto. Alles andere (Kleidung, Pose, Hintergrund) MUSS exakt gleich bleiben. Generiere ein fotorealistisches Ganzkörperfoto." },
+      { type: "text", text: "Ersetze das Gesicht im Outfit-Bild durch die Identität aus dem Gesichts-Referenzfoto (Gesichtszüge, Hautton, Haare). Behalte dabei Blickrichtung, Gesichtsausdruck und Kopfhaltung aus dem Outfit-Bild bei. Alles andere (Kleidung, Pose, Hintergrund) MUSS exakt gleich bleiben. Generiere ein fotorealistisches Ganzkörperfoto." },
     ]
 
     // Generate with one retry on empty response

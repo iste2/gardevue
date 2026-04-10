@@ -83,7 +83,7 @@ Geschlecht: ${genderLabel}
 Das Gesicht muss dem hochgeladenen Foto EXAKT entsprechen — Gesichtszüge, Hautton, Haarfarbe und Frisur identisch.
 Professionelle Studiobeleuchtung, weißer oder hellgrauer Hintergrund.
 Nur Kopf und Schultern, kein Ganzkörperfoto.
-Neutraler Gesichtsausdruck, Blick in die Kamera.
+Freundlicher Gesichtsausdruck mit leichtem Lächeln, Blick in die Kamera.
 Hohe Auflösung, scharfe Details, natürliche Hauttextur.
 Generiere das Bild.`,
           },
