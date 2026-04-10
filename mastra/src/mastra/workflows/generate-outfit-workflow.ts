@@ -80,6 +80,17 @@ async function resolveModelImageUrl(modelId: string, token: string): Promise<str
   return `${PB_URL}/api/files/${record.collectionId}/${record.id}/${imageFile}`
 }
 
+async function resolveModelFaceReferenceUrl(modelId: string, token: string): Promise<string> {
+  const id = cleanId(modelId)
+  const resp = await fetch(`${PB_URL}/api/collections/models/records/${id}`, {
+    headers: { Authorization: token },
+  })
+  if (!resp.ok) throw new Error(`Model ${id} not found`)
+  const record = await resp.json()
+  const imageFile = record.studio_face_image || record.face_image
+  return `${PB_URL}/api/files/${record.collectionId}/${record.id}/${imageFile}`
+}
+
 function extractBase64(file: { payload: { base64?: string; data?: string | Uint8Array; mimeType: string } }): string {
   return (
     file.payload.base64 ??
@@ -92,6 +103,10 @@ function extractBase64(file: { payload: { base64?: string; data?: string | Uint8
 type ContentPart =
   | { type: "image"; image: string; mimeType: string }
   | { type: "text"; text: string }
+
+const faceSwapInputSchema = workflowOutputSchema.extend({
+  pbToken: z.string(),
+})
 
 // ── Outfit Image Agent ───────────────────────────────────────────────
 
@@ -225,7 +240,7 @@ const generateIterativelyStep = createStep({
   id: "generate-iteratively",
   description: "Generates the outfit image step by step without QA loops",
   inputSchema: planOutputSchema,
-  outputSchema: workflowOutputSchema,
+  outputSchema: faceSwapInputSchema,
   execute: async ({ inputData }) => {
     const pbToken = inputData.pbToken
 
@@ -292,6 +307,7 @@ const generateIterativelyStep = createStep({
       modelId: cleanId(inputData.modelId),
       dressingInstruction: inputData.dressingInstruction,
       pose: inputData.pose,
+      pbToken: inputData.pbToken,
     }
   },
 })
@@ -346,6 +362,110 @@ function buildGenerationContent(params: {
   return content
 }
 
+// ── Face-Swap Agent ─────────────────────────────────────────────────
+
+const faceSwapAgent = new Agent({
+  id: "face-swap-agent",
+  name: "Face Swap Agent",
+  instructions: [
+    {
+      role: "system",
+      content: `Du bist ein Experte für Modefotografie und virtuelles Styling in einer professionellen Studio-Umgebung.
+
+Du erhältst:
+1. Ein OUTFIT-Bild: Eine Person trägt ein bestimmtes Outfit in einem Studio-Setting. Dieses Bild ist das Ausgangsbild.
+2. Ein GESICHTS-Referenzfoto: Das Originalgesicht der Person (Nahaufnahme oder Porträt).
+3. Ein GANZKÖRPER-Referenzfoto: Die Person in neutraler Kleidung im Studio — zeigt Körperbau, Proportionen und Gesicht.
+
+Deine Aufgabe: Regeneriere das Outfit-Bild so, dass das Gesicht der Person aus den Referenzfotos entspricht.
+
+REGELN:
+
+■ GESICHT — IDENTITÄT BEWAHREN
+Die Person im Ergebnis MUSS eindeutig als dieselbe Person aus den Referenzfotos erkennbar sein.
+Gesichtszüge, Hautton, Haarfarbe und Frisur vom Referenzfoto übernehmen.
+Das Gesicht MUSS natürlich zur Studiobeleuchtung, zum Kamerawinkel und zur Pose im Outfit-Bild passen.
+Schatten, Lichtreflexe und Hauttöne an die Lichtsituation im Outfit-Bild anpassen — KEIN aufgeklebtes Gesicht.
+Natürlicher Übergang zwischen Gesicht und Hals/Körper.
+
+■ ALLES ANDERE UNVERÄNDERT LASSEN
+Kleidung: EXAKT beibehalten — Farben, Muster, Texturen, Faltenwurf, Passform.
+Pose: EXAKT beibehalten — Körperhaltung, Armposition, Beinstellung.
+Hintergrund: Neutraler Studio-Hintergrund (weiß oder hellgrau).
+Körperbau: EXAKT beibehalten.
+
+■ STUDIO-QUALITÄT
+Professionelle Studiobeleuchtung — gleichmäßig, weich, schmeichelhaft.
+Fotorealistisches Ergebnis auf dem Niveau professioneller Modefotografie.
+Natürliche Hauttextur, keine übermäßige Glättung, keine AI-Artefakte.
+
+Generiere ein fotorealistisches Ganzkörperfoto.`,
+    },
+  ],
+  model: "google/gemini-3.1-flash-image-preview",
+})
+
+// ── Step 3: Face swap ───────────────────────────────────────────────
+
+const faceSwapStep = createStep({
+  id: "face-swap",
+  description: "Swaps the face in the generated outfit image with the original model face",
+  inputSchema: faceSwapInputSchema,
+  outputSchema: workflowOutputSchema,
+  execute: async ({ inputData }) => {
+    const { pbToken, modelId } = inputData
+
+    // Fetch face reference (studio portrait with fallback to uploaded face)
+    // and full-body reference in parallel
+    const [faceReferenceUrl, modelImageUrl] = await Promise.all([
+      resolveModelFaceReferenceUrl(modelId, pbToken),
+      resolveModelImageUrl(modelId, pbToken),
+    ])
+    const [faceReference, modelImage] = await Promise.all([
+      fetchImageAsBase64(faceReferenceUrl),
+      fetchImageAsBase64(modelImageUrl),
+    ])
+
+    const content: ContentPart[] = [
+      { type: "image", image: inputData.imageBase64, mimeType: inputData.imageMimeType },
+      { type: "text", text: "OUTFIT-Bild: Dieses Bild enthält das fertige Outfit. Behalte Kleidung, Pose, Körper und Hintergrund EXAKT bei. Ersetze NUR das Gesicht." },
+      { type: "image", image: faceReference.base64, mimeType: faceReference.mimeType },
+      { type: "text", text: "GESICHTS-Referenzfoto: So MUSS das Gesicht im Ergebnis aussehen. Übernimm Gesichtszüge, Hautton, Haarfarbe und Frisur exakt von diesem Porträt." },
+      { type: "image", image: modelImage.base64, mimeType: modelImage.mimeType },
+      { type: "text", text: "GANZKÖRPER-Referenzfoto: Zeigt Körperbau und Proportionen der Person. Nutze es als zusätzliche Referenz für die Gesamterscheinung." },
+      { type: "text", text: "Ersetze das Gesicht im Outfit-Bild durch das Gesicht aus dem Gesichts-Referenzfoto. Alles andere (Kleidung, Pose, Hintergrund) MUSS exakt gleich bleiben. Generiere ein fotorealistisches Ganzkörperfoto." },
+    ]
+
+    // Generate with one retry on empty response
+    let generatedFile = null
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await faceSwapAgent.generate([{ role: "user", content }])
+      generatedFile = response.files?.[0]
+
+      if (generatedFile) break
+
+      console.warn(
+        `[generate-outfit] Face-Swap Versuch ${attempt + 1}: Kein Bild generiert. Antwort: ${response.text?.slice(0, 200)}`
+      )
+    }
+
+    if (!generatedFile) {
+      throw new Error("Face-Swap fehlgeschlagen: Kein Bild generiert nach 2 Versuchen")
+    }
+
+    console.log("[generate-outfit] Face-Swap abgeschlossen")
+
+    return {
+      imageBase64: extractBase64(generatedFile),
+      imageMimeType: generatedFile.payload.mimeType,
+      itemIds: inputData.itemIds,
+      modelId: inputData.modelId,
+      dressingInstruction: inputData.dressingInstruction,
+      pose: inputData.pose,
+    }
+  },
+})
+
 // ── Workflow ─────────────────────────────────────────────────────────
 
 export const generateOutfitWorkflow = createWorkflow({
@@ -355,4 +475,5 @@ export const generateOutfitWorkflow = createWorkflow({
 })
   .then(planDressingStepsStep)
   .then(generateIterativelyStep)
+  .then(faceSwapStep)
   .commit()

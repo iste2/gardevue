@@ -20,6 +20,7 @@ export interface CollectionItem extends RecordModel {
 export interface Model extends RecordModel {
   face_image: string
   generated_image: string
+  studio_face_image: string
   gender: "male" | "female" | "diverse"
   body_type: "ectomorph" | "mesomorph" | "endomorph"
   height: number

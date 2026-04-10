@@ -107,6 +107,7 @@ export function ModelFormDialog({ open, onOpenChange, model }: ModelFormDialogPr
     const formData = new FormData()
     formData.append("face_image", pendingFormData.get("face_image") as File)
     formData.append("generated_image", aiResult.generatedImageFile)
+    formData.append("studio_face_image", aiResult.studioFaceImageFile)
     formData.append("name", pendingFormData.get("name") as string)
     formData.append("gender", pendingFormData.get("gender") as string)
     formData.append("body_type", pendingFormData.get("body_type") as string)
@@ -155,7 +156,7 @@ export function ModelFormDialog({ open, onOpenChange, model }: ModelFormDialogPr
           <div className="flex flex-col items-center justify-center gap-3 py-12">
             <Spinner className="size-8" />
             <p className="text-sm text-muted-foreground">
-              KI generiert dein Ganzkörperfoto...
+              KI generiert dein Ganzkörper- und Porträtfoto...
             </p>
           </div>
         )}
@@ -163,6 +164,7 @@ export function ModelFormDialog({ open, onOpenChange, model }: ModelFormDialogPr
         {step === "ai-result" && aiResult && (
           <AiModelResultPreview
             imageFile={aiResult.generatedImageFile}
+            studioFaceImageFile={aiResult.studioFaceImageFile}
             onAccept={handleAcceptAiResult}
             onBack={() => setStep("form")}
             isSubmitting={isSubmitting}

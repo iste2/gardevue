@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useModel } from "@/hooks/use-models"
-import { getModelImageUrl, getModelFaceImageUrl } from "@/lib/api/models"
+import { getModelImageUrl, getModelFaceImageUrl, getModelStudioFaceImageUrl } from "@/lib/api/models"
 
 const genderLabels: Record<string, string> = {
   male: "Männlich",
@@ -70,13 +70,25 @@ export default function ModelDetailPage() {
             />
           </div>
           {model.generated_image && (
-            <div className="overflow-hidden rounded-lg">
-              <p className="mb-1 text-xs text-muted-foreground">Originales Gesichtsfoto</p>
-              <img
-                src={getModelFaceImageUrl(model, "150x150")}
-                alt="Gesichtsfoto"
-                className="h-24 w-24 rounded-lg object-cover"
-              />
+            <div className="flex gap-4">
+              <div className="overflow-hidden rounded-lg">
+                <p className="mb-1 text-xs text-muted-foreground">Originales Gesichtsfoto</p>
+                <img
+                  src={getModelFaceImageUrl(model, "150x150")}
+                  alt="Gesichtsfoto"
+                  className="h-24 w-24 rounded-lg object-cover"
+                />
+              </div>
+              {model.studio_face_image && (
+                <div className="overflow-hidden rounded-lg">
+                  <p className="mb-1 text-xs text-muted-foreground">Studio-Porträt</p>
+                  <img
+                    src={getModelStudioFaceImageUrl(model, "150x150")}
+                    alt="Studio-Porträt"
+                    className="h-24 w-24 rounded-lg object-cover"
+                  />
+                </div>
+              )}
             </div>
           )}
         </div>

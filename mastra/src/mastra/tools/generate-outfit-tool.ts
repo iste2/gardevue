@@ -61,12 +61,14 @@ export const generateOutfitTool = createTool({
     return result.result
   },
   toModelOutput: (output) => {
+    const itemIds = output?.itemIds ?? []
+    const pose = output?.pose ?? "unbekannt"
     return {
       type: "content",
       value: [
         {
           type: "text",
-          text: `Outfit-Bild wurde erfolgreich generiert. Items: ${output.itemIds.join(", ")}. Pose: ${output.pose}.`,
+          text: `Outfit-Bild wurde erfolgreich generiert. Items: ${itemIds.join(", ")}. Pose: ${pose}.`,
         },
       ],
     }

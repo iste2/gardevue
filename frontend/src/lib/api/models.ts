@@ -40,3 +40,7 @@ export function getModelImageUrl(model: Model, thumb?: string) {
 export function getModelFaceImageUrl(model: Model, thumb?: string) {
   return pb.files.getURL(model, model.face_image, thumb ? { thumb } : undefined)
 }
+
+export function getModelStudioFaceImageUrl(model: Model, thumb?: string) {
+  return pb.files.getURL(model, model.studio_face_image, thumb ? { thumb } : undefined)
+}

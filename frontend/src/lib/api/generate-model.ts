@@ -2,6 +2,7 @@ import { mastraClient } from "@/lib/mastra"
 
 export interface GenerateModelResult {
   generatedImageFile: File
+  studioFaceImageFile: File
 }
 
 function fileToBase64(file: File): Promise<string> {
@@ -57,14 +58,23 @@ export async function generateModel(
   const output = result.result as {
     imageBase64: string
     imageMimeType: string
+    studioFaceBase64: string
+    studioFaceMimeType: string
   }
 
-  const extension = output.imageMimeType.split("/")[1] || "jpg"
+  const fullBodyExt = output.imageMimeType.split("/")[1] || "jpg"
   const generatedImageFile = base64ToFile(
     output.imageBase64,
     output.imageMimeType,
-    `model-fullbody.${extension}`
+    `model-fullbody.${fullBodyExt}`
   )
 
-  return { generatedImageFile }
+  const studioFaceExt = output.studioFaceMimeType.split("/")[1] || "jpg"
+  const studioFaceImageFile = base64ToFile(
+    output.studioFaceBase64,
+    output.studioFaceMimeType,
+    `model-studio-face.${studioFaceExt}`
+  )
+
+  return { generatedImageFile, studioFaceImageFile }
 }
